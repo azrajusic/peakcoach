@@ -165,6 +165,35 @@ export async function createCloudWorkout(userKey, workout) {
   return res.json();
 }
 
+export async function assignWorkoutToClient(userKey, workout, token) {
+  const res = await fetch(`${API_BASE}/api/admin/assign-workout`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ userKey, workout }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'Greška pri zadavanju treninga klijentu.');
+  }
+  return data;
+}
+
+export async function markWorkoutCompleted(id) {
+  if (!id || typeof id === 'number') return { ok: true, id, status: 'completed' };
+  const res = await fetch(`${API_BASE}/api/workouts/${encodeURIComponent(id)}/complete`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'Greška pri označavanju treninga kao urađenog.');
+  }
+  return data;
+}
+
 export async function deleteCloudWorkout(id) {
   if (!id || typeof id === 'number') return;
   const res = await fetch(`${API_BASE}/api/workouts/${encodeURIComponent(id)}`, {

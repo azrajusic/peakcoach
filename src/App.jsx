@@ -14,6 +14,8 @@ import {
   fetchCloudState,
   saveCloudProfile,
   createCloudWorkout,
+  assignWorkoutToClient,
+  markWorkoutCompleted,
   deleteCloudWorkout,
 } from './utils/mongoApi';
 import {
@@ -118,6 +120,7 @@ function readLocalClientBundle(userKey) {
       ? parsed.loggedWorkouts.map((item) => ({
           ...item,
           isoDate: item.isoDate || todayIso,
+          status: item.status || 'completed',
         }))
       : [];
     return {
@@ -353,6 +356,21 @@ export default function App() {
   const [clientsList, setClientsList] = useState([]);
   const [inspectedClientKey, setInspectedClientKey] = useState('');
 
+  // Zadavanje treninga klijentu i označavanje kao urađeno
+  const [assignClientKey, setAssignClientKey] = useState('');
+  const [assignTitle, setAssignTitle] = useState('');
+  const [assignDate, setAssignDate] = useState(todayIso);
+  const [assignType, setAssignType] = useState('Snaga');
+  const [assignGroup, setAssignGroup] = useState('Noge');
+  const [assignEquipment, setAssignEquipment] = useState('Sprava');
+  const [assignSets, setAssignSets] = useState(3);
+  const [assignReps, setAssignReps] = useState(12);
+  const [assignWeightKg, setAssignWeightKg] = useState(0);
+  const [assignMinutes, setAssignMinutes] = useState(25);
+  const [assignKcal, setAssignKcal] = useState(180);
+  const [assigningWorkout, setAssigningWorkout] = useState(false);
+  const [completingWorkoutId, setCompletingWorkoutId] = useState('');
+
   // Prilagođeni 7-dnevni jelovnik iz MongoDB-a
   const [editableWeeklyMeals, setEditableWeeklyMeals] = useState(null);
   const [editingMealId, setEditingMealId] = useState(null);
@@ -386,6 +404,14 @@ export default function App() {
 
   const activeUserKey =
     inspectedClientKey || (authUser?.email ? getUserKey(email, authUser) : '');
+
+  useEffect(() => {
+    if (inspectedClientKey) {
+      setAssignClientKey(inspectedClientKey);
+    } else if (clientsList.length > 0 && !assignClientKey) {
+      setAssignClientKey(clientsList[0].userKey);
+    }
+  }, [inspectedClientKey, clientsList, assignClientKey]);
 
   useEffect(() => {
     let active = true;
@@ -898,6 +924,7 @@ export default function App() {
               ? Number(workingWeightKg) || 0
               : 0,
             kcal: estimatedExerciseKcal,
+            status: 'completed',
           }
         : {
             id: `local-${Date.now()}`,
@@ -909,6 +936,7 @@ export default function App() {
             oprema: 'Sprava / Aktivnost',
             trajanjeMin: Number(cardioMinutes) || 1,
             kcal: estimatedExerciseKcal,
+            status: 'completed',
           };
 
     const nextWorkouts = [entry, ...loggedWorkouts];
@@ -938,6 +966,98 @@ export default function App() {
       }
     } catch {
       // Ostaje sačuvano lokalno ako backend nije dostupan
+    }
+  };
+
+  const handleAssignWorkout = async (e) => {
+    e.preventDefault();
+    const targetClient = assignClientKey || inspectedClientKey;
+    const cleanTitle = assignTitle.trim();
+    const targetIso = assignDate || todayIso;
+
+    if (!targetClient) {
+      setAuthMessage('Izaberi klijenta kojem zadaješ trening.');
+      return;
+    }
+    if (!cleanTitle) {
+      setAuthMessage('Unesi naziv treninga ili vježbe.');
+      return;
+    }
+
+    const workoutPayload =
+      assignType === 'Snaga'
+        ? {
+            isoDate: targetIso,
+            datum: formatReadableDate(targetIso),
+            tip: 'Snaga',
+            grupa: assignGroup,
+            naziv: cleanTitle,
+            oprema: assignEquipment,
+            serije: Number(assignSets) || 3,
+            ponavljanja: Number(assignReps) || 12,
+            kilazaKg: Number(assignWeightKg) || 0,
+            kcal: Number(assignKcal) || 0,
+          }
+        : {
+            isoDate: targetIso,
+            datum: formatReadableDate(targetIso),
+            tip: 'Kardio',
+            grupa: 'Kardio',
+            naziv: cleanTitle,
+            oprema: assignEquipment || 'Sprava / Aktivnost',
+            trajanjeMin: Number(assignMinutes) || 20,
+            kcal: Number(assignKcal) || 0,
+          };
+
+    setAssigningWorkout(true);
+    try {
+      const created = await assignWorkoutToClient(targetClient, workoutPayload, adminToken);
+      setAssignTitle('');
+      setAuthMessage(`Trening „${created.naziv}“ je zadat klijentu ${targetClient}.`);
+
+      if (inspectedClientKey === targetClient) {
+        setLoggedWorkouts((prev) => [created, ...prev]);
+        setSelectedDate(targetIso);
+      }
+
+      const existingLocal = readLocalClientBundle(targetClient);
+      if (existingLocal) {
+        writeLocalClientBundle(targetClient, {
+          ...existingLocal,
+          loggedWorkouts: [created, ...(existingLocal.loggedWorkouts || [])],
+        });
+      }
+    } catch (err) {
+      setAuthMessage(err.message || 'Greška pri zadavanju treninga.');
+    } finally {
+      setAssigningWorkout(false);
+    }
+  };
+
+  const handleCompleteWorkout = async (workoutId) => {
+    if (!workoutId) return;
+    setCompletingWorkoutId(workoutId);
+    try {
+      await markWorkoutCompleted(workoutId);
+      const nextWorkouts = loggedWorkouts.map((item) =>
+        item.id === workoutId
+          ? { ...item, status: 'completed', completedAt: new Date().toISOString() }
+          : item
+      );
+      setLoggedWorkouts(nextWorkouts);
+
+      if (activeUserKey && activeUserKey !== 'default_user') {
+        const existingLocal = readLocalClientBundle(activeUserKey);
+        writeLocalClientBundle(activeUserKey, {
+          profile,
+          trainerCode: existingLocal?.trainerCode || clientTrainerCode,
+          loggedWorkouts: nextWorkouts,
+        });
+      }
+    } catch (err) {
+      setAuthMessage(err.message || 'Greška pri označavanju treninga.');
+    } finally {
+      setCompletingWorkoutId('');
     }
   };
 
@@ -1247,7 +1367,7 @@ export default function App() {
 
       {authMessage && <p className="auth-status mb-16">{authMessage}</p>}
 
-      {/* TRENER: KLIJENTI */}
+      {/* TRENER: KLIJENTI I ZADAVANJE TRENINGA */}
       {role === 'admin' && activeTab === 'klijenti' && (
         <section className="card">
           <div className="row-between">
@@ -1288,6 +1408,7 @@ export default function App() {
                       }
                       onClick={() => {
                         setInspectedClientKey(client.userKey);
+                        setAssignClientKey(client.userKey);
                         setActiveTab('trening');
                       }}
                     >
@@ -1305,6 +1426,143 @@ export default function App() {
               ))}
             </div>
           )}
+
+          <form className="mt-16" onSubmit={handleAssignWorkout}>
+            <h3>Zadaj trening klijentu</h3>
+            <div className="grid-inputs mt-12">
+              <label>
+                Klijent
+                <select
+                  value={assignClientKey}
+                  onChange={(e) => setAssignClientKey(e.target.value)}
+                >
+                  <option value="">-- Izaberi klijenta --</option>
+                  {clientsList.map((c) => (
+                    <option key={c.userKey} value={c.userKey}>
+                      {c.userKey}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                Naziv treninga / vježbe
+                <input
+                  type="text"
+                  placeholder="npr. Čučanj + Rumunsko mrtvo dizanje"
+                  value={assignTitle}
+                  onChange={(e) => setAssignTitle(e.target.value)}
+                />
+              </label>
+
+              <label>
+                Datum
+                <input
+                  type="date"
+                  value={assignDate}
+                  onChange={(e) => setAssignDate(e.target.value)}
+                />
+              </label>
+
+              <label>
+                Tip treninga
+                <select
+                  value={assignType}
+                  onChange={(e) => setAssignType(e.target.value)}
+                >
+                  <option value="Snaga">Snaga</option>
+                  <option value="Kardio">Kardio</option>
+                </select>
+              </label>
+
+              {assignType === 'Snaga' ? (
+                <>
+                  <label>
+                    Mišićna grupa
+                    <select
+                      value={assignGroup}
+                      onChange={(e) => setAssignGroup(e.target.value)}
+                    >
+                      {MUSCLE_GROUPS.map((g) => (
+                        <option key={g} value={g}>
+                          {g}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Oprema
+                    <input
+                      type="text"
+                      value={assignEquipment}
+                      onChange={(e) => setAssignEquipment(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Serije
+                    <input
+                      type="number"
+                      min="1"
+                      max="20"
+                      value={assignSets}
+                      onChange={(e) => setAssignSets(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Ponavljanja
+                    <input
+                      type="number"
+                      min="1"
+                      max="100"
+                      value={assignReps}
+                      onChange={(e) => setAssignReps(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Težina (kg)
+                    <input
+                      type="number"
+                      min="0"
+                      max="500"
+                      step="0.5"
+                      value={assignWeightKg}
+                      onChange={(e) => setAssignWeightKg(e.target.value)}
+                    />
+                  </label>
+                </>
+              ) : (
+                <label>
+                  Trajanje (min)
+                  <input
+                    type="number"
+                    min="1"
+                    max="300"
+                    value={assignMinutes}
+                    onChange={(e) => setAssignMinutes(e.target.value)}
+                  />
+                </label>
+              )}
+
+              <label>
+                Okvirno kcal
+                <input
+                  type="number"
+                  min="0"
+                  max="5000"
+                  value={assignKcal}
+                  onChange={(e) => setAssignKcal(e.target.value)}
+                />
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              className="btn-primary mt-12"
+              disabled={assigningWorkout || clientsList.length === 0}
+            >
+              {assigningWorkout ? 'Zadavanje...' : '+ Zadaj trening klijentu'}
+            </button>
+          </form>
         </section>
       )}
 
@@ -1946,7 +2204,12 @@ export default function App() {
                     {selectedDayWorkouts.map((item) => (
                       <div key={item.id} className="log-item">
                         <div className="log-meta">
-                          <strong>{item.naziv}</strong>
+                          <strong>{item.naziv}</strong>{' '}
+                          <span className="badge">
+                            {item.status === 'assigned'
+                              ? 'Zadano od trenera'
+                              : 'Urađeno'}
+                          </span>
                           <div className="muted small">
                             {item.grupa} • {item.oprema}
                             {item.tip === 'Snaga'
@@ -1959,7 +2222,19 @@ export default function App() {
                           </div>
                         </div>
                         <div className="log-right">
-                          <span className="kcal-tag">{item.kcal} kcal</span>
+                          <span className="kcal-tag">{item.kcal || 0} kcal</span>
+                          {role !== 'admin' && item.status === 'assigned' && (
+                            <button
+                              type="button"
+                              className="btn-primary"
+                              disabled={completingWorkoutId === item.id}
+                              onClick={() => handleCompleteWorkout(item.id)}
+                            >
+                              {completingWorkoutId === item.id
+                                ? 'Čuvanje...'
+                                : 'Označi kao urađeno'}
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="btn-danger"
@@ -1978,83 +2253,80 @@ export default function App() {
         </>
       )}
 
-      {/* JELOVNIK I VODIČI */}
+      {/* 7-DNEVNI JELOVNIK I VODIČI PO CILJU */}
       {activeTab === 'jelovnik' && (
-        <>
-          <section className="card">
-            <div className="row-between">
-              <div>
-                <h2>7-dnevni jelovnik ({activeGuide.naslov.split(' (')[0]})</h2>
-                <p className="muted">
-                  Prilagođeno ciljanim kalorijama:{' '}
-                  <strong>{nutrition.targetCalories} kcal / dan</strong> •{' '}
-                  <span>
-                    {role === 'admin'
-                      ? 'Trener režim: možeš mijenjati obroke i sačuvati u bazu'
-                      : 'Klijentski prikaz jelovnika'}
-                  </span>
-                </p>
-              </div>
-
-              {role === 'admin' && (
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={handleSaveCustomMealPlan}
-                  disabled={mealSaving}
-                >
-                  {mealSaving ? 'Čuvanje...' : 'Sačuvaj jelovnik u bazu'}
-                </button>
-              )}
+        <section className="card">
+          <div className="row-between">
+            <div>
+              <h2>7-dnevni jelovnik ({profile.cilj})</h2>
+              <p className="muted small">
+                {activeGuide.naslov} • Dnevni okvir: ~{nutrition.targetCalories}{' '}
+                kcal
+              </p>
             </div>
-
-            {mealStatusMessage && (
-              <p className="auth-status mt-8">{mealStatusMessage}</p>
+            {role === 'admin' && (
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={handleSaveCustomMealPlan}
+                disabled={mealSaving}
+              >
+                {mealSaving ? 'Čuvanje...' : 'Sačuvaj izmjene jelovnika'}
+              </button>
             )}
+          </div>
 
-            <div className="pill-group mt-12">
-              {weeklyMeals.map((dayItem, index) => (
-                <button
-                  key={dayItem.dan}
-                  type="button"
-                  className={selectedDayIndex === index ? 'pill active' : 'pill'}
-                  onClick={() => {
-                    setSelectedDayIndex(index);
-                    setEditingMealId(null);
-                  }}
-                >
-                  {dayItem.dan}
-                </button>
-              ))}
-            </div>
+          {mealStatusMessage && (
+            <p className="auth-status mt-12">{mealStatusMessage}</p>
+          )}
 
-            <div className="day-summary mt-16">
-              <strong>{currentDayPlan.dan}</strong>
-              <span>Ukupno za dan: ~{currentDayPlan.ukupnoKcal} kcal</span>
-            </div>
+          <div className="pill-group mt-12">
+            {weeklyMeals.map((dayItem, idx) => (
+              <button
+                key={dayItem.dan || idx}
+                type="button"
+                className={selectedDayIndex === idx ? 'pill active' : 'pill'}
+                onClick={() => {
+                  setSelectedDayIndex(idx);
+                  setEditingMealId(null);
+                }}
+              >
+                {dayItem.dan || `Dan ${idx + 1}`} ({dayItem.ukupnoKcal || 0}{' '}
+                kcal)
+              </button>
+            ))}
+          </div>
 
-            <div className="meals-grid mt-12">
-              {currentDayPlan.obroci.map((obrok) => {
-                const isEditing =
-                  role === 'admin' && editingMealId === obrok.id;
-
+          {currentDayPlan && (
+            <div className="log-list mt-16">
+              {(currentDayPlan.obroci || []).map((meal) => {
+                const isEditing = editingMealId === meal.id;
                 return (
-                  <div key={obrok.id} className="meal-card">
-                    <div className="meal-top">
-                      <span className="meal-slot">{obrok.obrok}</span>
-                      <strong>{obrok.kcal} kcal</strong>
-                    </div>
-
-                    {isEditing ? (
-                      <div className="grid-inputs mt-8">
+                  <div key={meal.id} className="log-item">
+                    {isEditing && role === 'admin' ? (
+                      <div className="grid-inputs" style={{ width: '100%' }}>
                         <label>
-                          Naziv obroka
+                          Obrok
                           <input
                             type="text"
-                            value={obrok.naziv}
+                            value={meal.obrok || ''}
                             onChange={(e) =>
                               handleMealFieldChange(
-                                obrok.id,
+                                meal.id,
+                                'obrok',
+                                e.target.value
+                              )
+                            }
+                          />
+                        </label>
+                        <label>
+                          Naziv jela
+                          <input
+                            type="text"
+                            value={meal.naziv || ''}
+                            onChange={(e) =>
+                              handleMealFieldChange(
+                                meal.id,
                                 'naziv',
                                 e.target.value
                               )
@@ -2066,129 +2338,57 @@ export default function App() {
                           <input
                             type="number"
                             min="0"
-                            value={obrok.kcal}
+                            value={meal.kcal || 0}
                             onChange={(e) =>
                               handleMealFieldChange(
-                                obrok.id,
+                                meal.id,
                                 'kcal',
                                 e.target.value
                               )
                             }
                           />
                         </label>
-                        <label>
-                          Proteini (g)
-                          <input
-                            type="number"
-                            min="0"
-                            value={obrok.proteiniG}
-                            onChange={(e) =>
-                              handleMealFieldChange(
-                                obrok.id,
-                                'proteiniG',
-                                e.target.value
-                              )
-                            }
-                          />
-                        </label>
-                        <label>
-                          Ugljikohidrati (g)
-                          <input
-                            type="number"
-                            min="0"
-                            value={obrok.ugljikohidratiG}
-                            onChange={(e) =>
-                              handleMealFieldChange(
-                                obrok.id,
-                                'ugljikohidratiG',
-                                e.target.value
-                              )
-                            }
-                          />
-                        </label>
-                        <label>
-                          Masti (g)
-                          <input
-                            type="number"
-                            min="0"
-                            value={obrok.mastiG}
-                            onChange={(e) =>
-                              handleMealFieldChange(
-                                obrok.id,
-                                'mastiG',
-                                e.target.value
-                              )
-                            }
-                          />
-                        </label>
+                        <div className="log-right">
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => setEditingMealId(null)}
+                          >
+                            Gotovo
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       <>
-                        <p className="meal-title">{obrok.naziv}</p>
-                        <div className="meal-macros">
-                          <span>P: {obrok.proteiniG}g</span>
-                          <span>UH: {obrok.ugljikohidratiG}g</span>
-                          <span>M: {obrok.mastiG}g</span>
+                        <div className="log-meta">
+                          <strong>
+                            {meal.obrok ? `${meal.obrok}: ` : ''}
+                            {meal.naziv}
+                          </strong>
+                          <div className="muted small">
+                            {meal.opis || activeGuide.savjet}
+                          </div>
+                        </div>
+                        <div className="log-right">
+                          <span className="kcal-tag">{meal.kcal || 0} kcal</span>
+                          {role === 'admin' && (
+                            <button
+                              type="button"
+                              className="btn-secondary"
+                              onClick={() => setEditingMealId(meal.id)}
+                            >
+                              Uredi
+                            </button>
+                          )}
                         </div>
                       </>
-                    )}
-
-                    {role === 'admin' && (
-                      <div className="mt-8">
-                        <button
-                          type="button"
-                          className="btn-secondary"
-                          onClick={() =>
-                            setEditingMealId(isEditing ? null : obrok.id)
-                          }
-                        >
-                          {isEditing ? 'Završi uređivanje' : 'Uredi obrok'}
-                        </button>
-                      </div>
                     )}
                   </div>
                 );
               })}
             </div>
-          </section>
-
-          <section className="card">
-            <div className="pill-group">
-              {Object.values(GOAL_GUIDES).map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  className={profile.cilj === g.id ? 'pill active' : 'pill'}
-                  onClick={() => setProfile((p) => ({ ...p, cilj: g.id }))}
-                >
-                  {g.naslov.split(' (')[0]}
-                </button>
-              ))}
-            </div>
-
-            <h2 className="mt-16">{activeGuide.naslov}</h2>
-            <p className="guide-badge">{activeGuide.kalorijskiPristup}</p>
-
-            <div className="two-col mt-16">
-              <div>
-                <h3>Kako se hraniti</h3>
-                <ul className="guide-list">
-                  {activeGuide.ishrana.map((tip, idx) => (
-                    <li key={idx}>{tip}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <h3>Kakav trening raditi</h3>
-                <ul className="guide-list">
-                  {activeGuide.trening.map((tip, idx) => (
-                    <li key={idx}>{tip}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </section>
-        </>
+          )}
+        </section>
       )}
     </div>
   );

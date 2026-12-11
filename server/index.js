@@ -485,6 +485,10 @@ app.get('/api/state', async (req, res) => {
       kilazaKg: w.kilazaKg ?? 0,
       trajanjeMin: w.trajanjeMin ?? null,
       kcal: w.kcal ?? 0,
+      status: w.status || 'completed',
+      assignedByTrainer: Boolean(w.assignedByTrainer),
+      trainerEmail: w.trainerEmail || null,
+      completedAt: w.completedAt || null,
     }));
 
     res.json({
@@ -594,11 +598,150 @@ app.post('/api/workouts', async (req, res) => {
       trajanjeMin:
         workout.trajanjeMin != null ? clampNumber(workout.trajanjeMin, 1, 360, 20) : null,
       kcal: clampNumber(workout.kcal, 0, 5000, 0),
+      status: workout.status === 'assigned' ? 'assigned' : 'completed',
+      assignedByTrainer: Boolean(workout.assignedByTrainer),
+      trainerEmail: workout.trainerEmail ? normalizeEmail(workout.trainerEmail) : null,
+      completedAt: workout.status === 'assigned' ? null : new Date(),
       createdAt: new Date(),
     };
 
     const result = await db.collection('workouts').insertOne(doc);
-    res.status(201).json({ ...doc, id: result.insertedId.toString() });
+    res.status(201).json({
+      id: result.insertedId.toString(),
+      isoDate: doc.isoDate,
+      datum: doc.datum,
+      tip: doc.tip,
+      grupa: doc.grupa,
+      naziv: doc.naziv,
+      oprema: doc.oprema,
+      serije: doc.serije,
+      ponavljanja: doc.ponavljanja,
+      kilazaKg: doc.kilazaKg,
+      trajanjeMin: doc.trajanjeMin,
+      kcal: doc.kcal,
+      status: doc.status,
+      assignedByTrainer: doc.assignedByTrainer,
+      trainerEmail: doc.trainerEmail,
+      completedAt: doc.completedAt,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/assign-workout', requireAdmin, async (req, res) => {
+  try {
+    const clientUserKey = normalizeUserKey(req.body?.userKey);
+    const workout = req.body?.workout;
+    const naziv = cleanText(workout?.naziv, 120);
+    const isoDate = cleanText(workout?.isoDate, 20);
+
+    if (!clientUserKey || clientUserKey === 'default_user') {
+      return res.status(400).json({ error: 'Izaberite klijenta kojem zadajete trening.' });
+    }
+    if (!workout || !naziv || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
+      return res.status(400).json({ error: 'Potrebni su naziv i ispravan isoDate treninga.' });
+    }
+
+    const db = await connectToMongo();
+    const trainerCode = await getOrCreateTrainerCodeForAdmin(db, req.admin.email, false);
+    const clientDoc = await db.collection('profiles').findOne({ userKey: clientUserKey });
+
+    if (!clientDoc || normalizeTrainerCode(clientDoc.trainerCode) !== trainerCode) {
+      return res.status(403).json({ error: 'Klijent nije povezan na vaš trenerov kod.' });
+    }
+
+    const userTotal = await db.collection('workouts').countDocuments({ userKey: clientUserKey });
+    if (userTotal >= MAX_WORKOUTS_PER_USER) {
+      return res.status(429).json({
+        error: `Dostignut limit od ${MAX_WORKOUTS_PER_USER} treninga po korisniku.`,
+      });
+    }
+
+    const dayTotal = await db.collection('workouts').countDocuments({ userKey: clientUserKey, isoDate });
+    if (dayTotal >= MAX_WORKOUTS_PER_DAY) {
+      return res.status(429).json({
+        error: `Dostignut limit od ${MAX_WORKOUTS_PER_DAY} unosa za datum ${isoDate}.`,
+      });
+    }
+
+    const doc = {
+      userKey: clientUserKey,
+      isoDate,
+      datum: cleanText(workout.datum || isoDate, 30),
+      tip: workout.tip === 'Kardio' ? 'Kardio' : 'Snaga',
+      grupa: cleanText(workout.grupa || 'Noge', 40),
+      naziv,
+      oprema: cleanText(workout.oprema || 'Sprava', 40),
+      serije: workout.serije != null ? clampNumber(workout.serije, 1, 30, 3) : null,
+      ponavljanja:
+        workout.ponavljanja != null ? clampNumber(workout.ponavljanja, 1, 200, 12) : null,
+      kilazaKg: clampNumber(workout.kilazaKg, 0, 600, 0),
+      trajanjeMin:
+        workout.trajanjeMin != null ? clampNumber(workout.trajanjeMin, 1, 360, 20) : null,
+      kcal: clampNumber(workout.kcal, 0, 5000, 0),
+      status: 'assigned',
+      assignedByTrainer: true,
+      trainerEmail: normalizeEmail(req.admin.email),
+      completedAt: null,
+      createdAt: new Date(),
+    };
+
+    const result = await db.collection('workouts').insertOne(doc);
+    res.status(201).json({
+      id: result.insertedId.toString(),
+      isoDate: doc.isoDate,
+      datum: doc.datum,
+      tip: doc.tip,
+      grupa: doc.grupa,
+      naziv: doc.naziv,
+      oprema: doc.oprema,
+      serije: doc.serije,
+      ponavljanja: doc.ponavljanja,
+      kilazaKg: doc.kilazaKg,
+      trajanjeMin: doc.trajanjeMin,
+      kcal: doc.kcal,
+      status: doc.status,
+      assignedByTrainer: doc.assignedByTrainer,
+      trainerEmail: doc.trainerEmail,
+      completedAt: doc.completedAt,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.patch('/api/workouts/:id/complete', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ error: 'Neispravan ID treninga.' });
+    }
+
+    const db = await connectToMongo();
+    const objectId = new ObjectId(id);
+    const existing = await db.collection('workouts').findOne({ _id: objectId });
+    if (!existing) {
+      return res.status(404).json({ error: 'Trening nije pronađen.' });
+    }
+
+    const completedAt = new Date();
+    await db.collection('workouts').updateOne(
+      { _id: objectId },
+      {
+        $set: {
+          status: 'completed',
+          completedAt,
+        },
+      }
+    );
+
+    res.json({
+      ok: true,
+      id,
+      status: 'completed',
+      completedAt,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
