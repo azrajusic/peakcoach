@@ -616,8 +616,8 @@ app.delete('/api/workouts/:id', async (req, res) => {
   }
 });
 
-const server = app.listen(port, '127.0.0.1', () => {
-  console.log(`PeakCoach Mongo API radi na http://127.0.0.1:${port}`);
+const server = app.listen(port, '0.0.0.0', () => {
+  console.log(`PeakCoach Mongo API radi na portu ${port}`);
 });
 server.on('error', (err) => {
   console.error('SERVER LISTEN ERROR:', err);
