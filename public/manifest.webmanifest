@@ -1,14 +1,13 @@
 {
   "name": "PeakCoach",
   "short_name": "PeakCoach",
-  "description": "Trening, ishrana i praćenje napretka",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#090d16",
   "theme_color": "#10b981",
   "icons": [
     {
-      "src": "/peakcoach-icon.svg",
+      "src": "/peakcoach-icon-v2.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
