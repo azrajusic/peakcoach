@@ -7,10 +7,10 @@
   "theme_color": "#10b981",
   "icons": [
     {
-      "src": "/peakcoach-icon-v2.svg",
+      "src": "/peakcoach-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
