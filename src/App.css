@@ -28,8 +28,9 @@ body {
 .page {
   width: 100%;
   max-width: 960px;
+  min-height: 100dvh;
   margin: 0 auto;
-  padding: 18px 14px 72px;
+  padding: 18px 14px 48px;
 }
 
 /* ZAGLAVLJE */
