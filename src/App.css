@@ -748,3 +748,123 @@ select:focus {
   background: #052e22;
   color: #ffffff;
 }
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+}
+
+.page {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 14px 12px 36px;
+}
+
+.header-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.brand-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-title-wrap strong {
+  font-size: 1.05rem;
+  white-space: nowrap;
+}
+
+.btn-install {
+  opacity: 1 !important;
+  color: #f8fafc !important;
+  background: #1e293b !important;
+  border: 1px solid #334155 !important;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
+.auth-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.auth-form input,
+.auth-form select,
+.grid-inputs input,
+.grid-inputs select {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 16px; /* sprječava automatski zoom na iOS-u */
+}
+
+.auth-submit {
+  width: 100%;
+  min-height: 44px;
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 10px 10px 32px;
+  }
+
+  .card {
+    padding: 16px 14px;
+    border-radius: 14px;
+  }
+
+  .grid-inputs,
+  .calendar-layout {
+    grid-template-columns: 1fr !important;
+  }
+
+  .row-between,
+  .log-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .log-right {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .tabs {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 4px;
+  }
+
+  .tab {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}
