@@ -7,12 +7,15 @@
 html,
 body,
 #root {
+  width: 100%;
   max-width: 100%;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
   overflow-x: hidden;
 }
 
 body {
-  margin: 0;
   font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
   background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.14), transparent 45%),
     radial-gradient(circle at top left, rgba(16, 185, 129, 0.12), transparent 40%),
@@ -26,8 +29,7 @@ body {
   width: 100%;
   max-width: 960px;
   margin: 0 auto;
-  padding: 20px 14px 80px;
-  overflow-x: hidden;
+  padding: 18px 14px 72px;
 }
 
 /* ZAGLAVLJE */
@@ -43,14 +45,14 @@ body {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
 }
 
 .brand-title-wrap,
 .brand-lockup {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -60,7 +62,7 @@ body {
 
 .brand-name,
 .header-brand-row strong {
-  font-size: 1.45rem;
+  font-size: 1.3rem;
   font-weight: 800;
   letter-spacing: -0.025em;
   line-height: 1.1;
@@ -68,20 +70,23 @@ body {
 }
 
 .btn-install {
-  background: rgba(16, 185, 129, 0.14);
-  color: #34d399;
-  border: 1px solid rgba(52, 211, 153, 0.45);
-  border-radius: 12px;
-  padding: 8px 14px;
+  background: #1e293b;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 11px;
+  padding: 8px 13px;
   font-weight: 600;
   font-size: 0.84rem;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: all 0.18s ease;
 }
 
 .btn-install:hover {
   background: #10b981;
   color: #06281e;
+  border-color: #10b981;
 }
 
 .install-hint {
@@ -173,26 +178,12 @@ h3 {
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
 }
 
-@media (max-width: 600px) {
-  .card {
-    padding: 16px 14px;
-    border-radius: 16px;
-  }
-}
-
 /* MENI (NAVIGACIJA) */
 .tabs {
   display: flex;
   gap: 8px;
   margin-bottom: 16px;
   flex-wrap: wrap;
-}
-
-@media (max-width: 640px) {
-  .tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 .tab {
@@ -220,69 +211,17 @@ h3 {
   box-shadow: 0 6px 18px rgba(16, 185, 129, 0.28);
 }
 
-/* PADAUCI MENI ZA PONUDE TRENINGA */
-.offer-menu-wrap {
-  position: relative;
-}
-
-.offer-trigger-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: linear-gradient(135deg, #6366f1, #4f46e5);
-  color: #ffffff;
-  border: none;
-  border-radius: 12px;
-  padding: 10px 16px;
-  font-weight: 700;
-  font-size: 0.88rem;
-  cursor: pointer;
-  box-shadow: 0 6px 18px rgba(99, 102, 241, 0.3);
-  transition: transform 0.15s ease, filter 0.15s ease;
-}
-
-.offer-trigger-btn:hover {
-  filter: brightness(1.08);
-  transform: translateY(-1px);
-}
-
-.offer-dropdown {
-  margin-top: 12px;
-  background: #0b101b;
-  border: 1px solid #283548;
-  border-radius: 16px;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.offer-item {
-  background: #131c2e;
-  border: 1px solid #22304a;
-  border-radius: 12px;
-  padding: 12px 14px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.offer-item:hover {
-  border-color: #6366f1;
-}
-
 /* FORME I INPUTI */
 .auth-form {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
-  gap: 12px;
-  align-items: end;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
 }
 
 .auth-submit {
-  height: 42px;
+  width: 100%;
+  min-height: 44px;
 }
 
 .auth-status {
@@ -318,12 +257,13 @@ input,
 select {
   width: 100%;
   min-width: 0;
+  min-height: 44px;
   background: #0b101b;
   color: #f8fafc;
   border: 1px solid #283548;
   border-radius: 11px;
   padding: 10px 12px;
-  font-size: 0.92rem;
+  font-size: 16px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -342,6 +282,7 @@ select:focus {
 
 .pace-row input[type='range'] {
   flex: 1;
+  min-height: auto;
   accent-color: #10b981;
   background: transparent;
   border: none;
@@ -374,9 +315,9 @@ select:focus {
   color: #cbd5e1;
   border: 1px solid #283548;
   border-radius: 999px;
-  padding: 7px 14px;
+  padding: 8px 14px;
   cursor: pointer;
-  font-size: 0.83rem;
+  font-size: 0.84rem;
   font-weight: 500;
   transition: all 0.15s ease;
 }
@@ -398,35 +339,12 @@ select:focus {
   font-weight: 700;
 }
 
-/* TRENING BUILDER */
-.workout-builder {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 16px;
-}
-
-@media (max-width: 780px) {
-  .workout-builder {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .exercise-info-box {
   margin-top: 12px;
   background: #0b101b;
   border: 1px solid #22304a;
   border-radius: 14px;
   padding: 14px;
-}
-
-.exercise-info-box p {
-  color: #cbd5e1;
-}
-
-.badge-row {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
 }
 
 .badge {
@@ -445,51 +363,6 @@ select:focus {
   color: #a5b4fc;
 }
 
-.video-link {
-  display: inline-block;
-  margin-top: 10px;
-  color: #34d399;
-  text-decoration: none;
-  font-weight: 600;
-  font-size: 0.88rem;
-}
-
-.video-link:hover {
-  text-decoration: underline;
-}
-
-.inputs-column {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.bodyweight-note {
-  background: #0b101b;
-  border: 1px dashed #334155;
-  border-radius: 11px;
-  padding: 10px 12px;
-  font-size: 0.84rem;
-  color: #94a3b8;
-}
-
-.kcal-preview {
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(52, 211, 153, 0.38);
-  border-radius: 12px;
-  padding: 12px 14px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  color: #d1fae5;
-}
-
-.kcal-preview strong {
-  color: #34d399;
-  font-size: 1.05rem;
-}
-
 /* DUGMAD */
 .btn-primary {
   background: linear-gradient(135deg, #10b981, #059669);
@@ -498,7 +371,7 @@ select:focus {
   border-radius: 11px;
   padding: 11px 16px;
   font-weight: 700;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   cursor: pointer;
   transition: filter 0.15s ease;
 }
@@ -638,12 +511,6 @@ select:focus {
   gap: 16px;
 }
 
-@media (max-width: 800px) {
-  .calendar-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .calendar-box,
 .day-detail-box {
   background: #0b101b;
@@ -748,91 +615,11 @@ select:focus {
   background: #052e22;
   color: #ffffff;
 }
-* {
-  box-sizing: border-box;
-}
 
-html,
-body,
-#root {
-  width: 100%;
-  min-height: 100vh;
-  margin: 0;
-  padding: 0;
-}
-
-.page {
-  width: 100%;
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 14px 12px 36px;
-}
-
-.header-brand-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.brand-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.brand-title-wrap strong {
-  font-size: 1.05rem;
-  white-space: nowrap;
-}
-
-.btn-install {
-  opacity: 1 !important;
-  color: #f8fafc !important;
-  background: #1e293b !important;
-  border: 1px solid #334155 !important;
-  padding: 8px 12px;
-  border-radius: 10px;
-  font-size: 0.85rem;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.auth-form {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  width: 100%;
-}
-
-.auth-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-}
-
-.auth-form input,
-.auth-form select,
-.grid-inputs input,
-.grid-inputs select {
-  width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  font-size: 16px; /* sprječava automatski zoom na iOS-u */
-}
-
-.auth-submit {
-  width: 100%;
-  min-height: 44px;
-}
-
+/* MOBILNI PRIKAZ */
 @media (max-width: 640px) {
   .page {
-    padding: 10px 10px 32px;
+    padding: 12px 10px 40px;
   }
 
   .card {
@@ -840,9 +627,14 @@ body,
     border-radius: 14px;
   }
 
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .grid-inputs,
   .calendar-layout {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .row-between,
@@ -854,17 +646,5 @@ body,
 
   .log-right {
     justify-content: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .tabs {
-    overflow-x: auto;
-    flex-wrap: nowrap;
-    padding-bottom: 4px;
-  }
-
-  .tab {
-    white-space: nowrap;
-    flex-shrink: 0;
   }
 }
