@@ -1,10 +1,12 @@
 export const MUSCLE_GROUPS = ['Noge', 'Leđa', 'Prsa', 'Core'];
 
 const makeVideoUrl = (query) =>
-  `https://www.youtube.com/results?search_query=${encodeURIComponent(query + ' exercise form')}`;
+  `https://www.youtube.com/results?search_query=${encodeURIComponent(
+    query + ' exercise form'
+  )}`;
 
 export const EXERCISES_DB = [
-  // ================= NOGE (12 vježbi) =================
+  // ================= NOGE =================
   {
     id: 'noge-1',
     naziv: 'Čučanj sa šipkom (Back Squat)',
@@ -12,7 +14,8 @@ export const EXERCISES_DB = [
     oprema: 'Slobodna težina',
     koristiTezinu: true,
     met: 6.0,
-    uputstvo: 'Stopala u širini ramena, leđa neutralna, spuštaj kukove unazad i dolje dok natkoljenice ne budu bar paralelne s podom.',
+    uputstvo:
+      'Stopala u širini ramena, leđa neutralna, spuštaj kukove unazad i dolje dok natkoljenice ne budu bar paralelne s podom.',
     mediaUrl: makeVideoUrl('barbell back squat'),
   },
   {
@@ -22,7 +25,8 @@ export const EXERCISES_DB = [
     oprema: 'Sprava',
     koristiTezinu: true,
     met: 5.5,
-    uputstvo: 'Donji dio leđa čvrsto uz naslon, stopala u širini ramena na ploči, ne zaključavaj koljena u gornjoj tački.',
+    uputstvo:
+      'Donji dio leđa čvrsto uz naslon, stopala u širini ramena na ploči, ne zaključavaj koljena u gornjoj tački.',
     mediaUrl: makeVideoUrl('leg press machine'),
   },
   {
@@ -32,7 +36,8 @@ export const EXERCISES_DB = [
     oprema: 'Sprava',
     koristiTezinu: true,
     met: 4.5,
-    uputstvo: 'Koljena u ravnini sa osom sprave, podigni potkoljenice kontrolisano i zadrži sekundu u kontrakciji kvadricepsa.',
+    uputstvo:
+      'Koljena u ravnini sa osom sprave, podigni potkoljenice kontrolisano i zadrži sekundu u kontrakciji kvadricepsa.',
     mediaUrl: makeVideoUrl('leg extension machine'),
   },
   {
@@ -42,7 +47,8 @@ export const EXERCISES_DB = [
     oprema: 'Sprava',
     koristiTezinu: true,
     met: 4.5,
-    uputstvo: 'Kukovi pritisnuti uz klupu, privlači pete prema gluteusu bez trzanja donjim leđima.',
+    uputstvo:
+      'Kukovi pritisnuti uz klupu, privlači pete prema gluteusu bez trzanja donjim leđima.',
     mediaUrl: makeVideoUrl('lying leg curl machine'),
   },
   {
@@ -52,7 +58,8 @@ export const EXERCISES_DB = [
     oprema: 'Sprava',
     koristiTezinu: true,
     met: 4.5,
-    uputstvo: 'Fiksiraj butine jastukom i spuštaj potkoljenice sporo i kontrolisano.',
+    uputstvo:
+      'Fiksiraj butine jastukom i spuštaj potkoljenice sporo i kontrolisano.',
     mediaUrl: makeVideoUrl('seated leg curl machine'),
   },
   {
@@ -62,7 +69,8 @@ export const EXERCISES_DB = [
     oprema: 'Slobodna težina',
     koristiTezinu: true,
     met: 6.0,
-    uputstvo: 'Blagi pregib u koljenima, guraj kukove unazad uz šipku ili bučice uz noge dok ne osjetiš istezanje zadnje lože.',
+    uputstvo:
+      'Blagi pregib u koljenima, guraj kukove unazad uz šipku ili bučice uz noge dok ne osjetiš istezanje zadnje lože.',
     mediaUrl: makeVideoUrl('romanian deadlift'),
   },
   {
@@ -72,7 +80,8 @@ export const EXERCISES_DB = [
     oprema: 'Slobodna težina',
     koristiTezinu: true,
     met: 5.8,
-    uputstvo: 'Zadnje stopalo oslonjeno na klupu, spuštaj prednji kuk vertikalno dolje i guraj kroz punu petu.',
+    uputstvo:
+      'Zadnje stopalo oslonjeno na klupu, spuštaj prednji kuk vertikalno dolje i guraj kroz punu petu.',
     mediaUrl: makeVideoUrl('bulgarian split squat'),
   },
   {
@@ -82,7 +91,8 @@ export const EXERCISES_DB = [
     oprema: 'Slobodna težina',
     koristiTezinu: true,
     met: 5.5,
-    uputstvo: 'Gornji dio leđa na klupi, na vrhu stisni gluteuse i izbjegni prekomjerno uvijanje lumbalnog dijela.',
+    uputstvo:
+      'Gornji dio leđa na klupi, na vrhu stisni gluteuse i izbjegni prekomjerno uvijanje lumbalnog dijela.',
     mediaUrl: makeVideoUrl('barbell hip thrust'),
   },
   {
@@ -92,7 +102,8 @@ export const EXERCISES_DB = [
     oprema: 'Sprava',
     koristiTezinu: true,
     met: 4.0,
-    uputstvo: 'Trup uspravan i stabilan, otvaraj ili zatvaraj noge kontrolisanim pokretom bez zamaha.',
+    uputstvo:
+      'Trup uspravan i stabilan, otvaraj ili zatvaraj noge kontrolisanim pokretom bez zamaha.',
     mediaUrl: makeVideoUrl('hip abduction machine'),
   },
   {
@@ -102,7 +113,8 @@ export const EXERCISES_DB = [
     oprema: 'Sprava',
     koristiTezinu: true,
     met: 3.8,
-    uputstvo: 'Puni opseg pokreta: duboko istezanje pete dolje i kratka pauza na prstima gore.',
+    uputstvo:
+      'Puni opseg pokreta: duboko istezanje pete dolje i kratka pauza na prstima gore.',
     mediaUrl: makeVideoUrl('calf raise machine'),
   },
   {
@@ -112,7 +124,8 @@ export const EXERCISES_DB = [
     oprema: 'Bez sprava',
     koristiTezinu: false,
     met: 5.0,
-    uputstvo: 'Napravi dugačak iskorak, oba koljena pod približno 90 stepeni, trup uspravan.',
+    uputstvo:
+      'Napravi dugačak iskorak, oba koljena pod približno 90 stepeni, trup uspravan.',
     mediaUrl: makeVideoUrl('walking lunges bodyweight'),
   },
   {
@@ -122,11 +135,45 @@ export const EXERCISES_DB = [
     oprema: 'Bez sprava',
     koristiTezinu: false,
     met: 6.5,
-    uputstvo: 'Kontrolisan spust u čučanj; kod skoka doskoči meko na prste pa odmah u čučanj.',
+    uputstvo:
+      'Kontrolisan spust u čučanj; kod skoka doskoči meko na prste pa odmah u čučanj.',
     mediaUrl: makeVideoUrl('bodyweight squat form'),
   },
+  {
+    id: 'noge-13',
+    naziv: 'Glute Bridge na podu (jednonogi ili obostrani)',
+    grupa: 'Noge',
+    oprema: 'Bez sprava',
+    koristiTezinu: false,
+    met: 4.2,
+    uputstvo:
+      'Lezi na leđa, pete oslonjene na pod, podigni kukove do ravne linije i zadrži kontrakciju gluteusa.',
+    mediaUrl: makeVideoUrl('glute bridge form'),
+  },
+  {
+    id: 'noge-14',
+    naziv: 'Bočni iskoraci (Cossack / Lateral Lunges)',
+    grupa: 'Noge',
+    oprema: 'Bez sprava',
+    koristiTezinu: false,
+    met: 5.2,
+    uputstvo:
+      'Iskorači u stranu, kukove guraj unazad uz jednu opruženu nogu i zadrži uspravan trup.',
+    mediaUrl: makeVideoUrl('lateral lunges exercise'),
+  },
+  {
+    id: 'noge-15',
+    naziv: 'Goblet Squat (Čučanj sa bučicom / girjom)',
+    grupa: 'Noge',
+    oprema: 'Slobodna težina',
+    koristiTezinu: true,
+    met: 5.4,
+    uputstvo:
+      'Drži bučicu uz prsa, laktovi između koljena u donjoj tački, čuvaj uspravan položaj trupa.',
+    mediaUrl: makeVideoUrl('goblet squat form'),
+  },
 
-  // ================= LEĐA (12 vježbi) =================
+  // ================= LEĐA =================
   {
     id: 'ledja-1',
     naziv: 'Lat Pulldown (Povlačenje na lat spravi)',
@@ -134,7 +181,8 @@ export const EXERCISES_DB = [
     oprema: 'Sprava',
     koristiTezinu: true,
     met: 5.2,
-    uputstvo: 'Spusti lopatice dolje i unazad, povlači šipku prema gornjem dijelu prsa bez zabacivanja trupa.',
+    uputstvo:
+      'Spusti lopatice dolje i unazad, povlači šipku prema gornjem dijelu prsa bez zabacivanja trupa.',
     mediaUrl: makeVideoUrl('lat pulldown machine'),
   },
   {
@@ -144,7 +192,8 @@ export const EXERCISES_DB = [
     oprema: 'Sprava',
     koristiTezinu: true,
     met: 5.2,
-    uputstvo: 'Prsa ponosno gore, povlači ručku prema donjem dijelu rebara i stisni lopatice.',
+    uputstvo:
+      'Prsa ponosno gore, povlači ručku prema donjem dijelu rebara i stisni lopatice.',
     mediaUrl: makeVideoUrl('seated cable row'),
   },
   {
@@ -154,7 +203,8 @@ export const EXERCISES_DB = [
     oprema: 'Sprava',
     koristiTezinu: true,
     met: 5.0,
-    uputstvo: 'Prsa naslonjena na jastuk čuvaju donja leđa; vuci laktove unazad uz kontrolisan povratak.',
+    uputstvo:
+      'Prsa naslonjena na jastuk čuvaju donja leđa; vuci laktove unazad uz kontrolisan povratak.',
     mediaUrl: makeVideoUrl('chest supported row machine'),
   },
   {
@@ -164,7 +214,8 @@ export const EXERCISES_DB = [
     oprema: 'Slobodna težina',
     koristiTezinu: true,
     met: 6.0,
-    uputstvo: 'Trup nagnut pod ~35–45°, leđa ravna, vuci težinu prema stomaku.',
+    uputstvo:
+      'Trup nagnut pod ~35–45°, leđa ravna, vuci težinu prema stomaku.',
     mediaUrl: makeVideoUrl('barbell bent over row'),
   },
   {
@@ -174,7 +225,8 @@ export const EXERCISES_DB = [
     oprema: 'Slobodna težina',
     koristiTezinu: true,
     met: 5.0,
-    uputstvo: 'Jedna ruka i koljeno na klupi, leđa ravna, povlači bučicu prema kuku.',
+    uputstvo:
+      'Jedna ruka i koljeno na klupi, leđa ravna, povlači bučicu prema kuku.',
     mediaUrl: makeVideoUrl('single arm dumbbell row'),
   },
   {
@@ -184,7 +236,8 @@ export const EXERCISES_DB = [
     oprema: 'Sprava',
     koristiTezinu: true,
     met: 4.5,
-    uputstvo: 'Blago savijeni laktovi, fokus na latissimus dorsi povlačenjem sajle do butina.',
+    uputstvo:
+      'Blago savijeni laktovi, fokus na latissimus dorsi povlačenjem sajle do butina.',
     mediaUrl: makeVideoUrl('straight arm cable pulldown'),
   },
   {
@@ -194,7 +247,8 @@ export const EXERCISES_DB = [
     oprema: 'Sprava',
     koristiTezinu: true,
     met: 4.5,
-    uputstvo: 'Spuštaj trup kontrolisano i podigni ga do neutralne linije leđa (bez prebacivanja unazad).',
+    uputstvo:
+      'Spuštaj trup kontrolisano i podigni ga do neutralne linije leđa (bez prebacivanja unazad).',
     mediaUrl: makeVideoUrl('back extension hyperextension'),
   },
   {
@@ -204,7 +258,8 @@ export const EXERCISES_DB = [
     oprema: 'Sprava',
     koristiTezinu: true,
     met: 6.0,
-    uputstvo: 'Hvat malo širi od ramena, započni pokret spuštanjem ramena i povlači prsa prema šipci.',
+    uputstvo:
+      'Hvat malo širi od ramena, započni pokret spuštanjem ramena i povlači prsa prema šipci.',
     mediaUrl: makeVideoUrl('assisted pull up machine'),
   },
   {
@@ -214,7 +269,8 @@ export const EXERCISES_DB = [
     oprema: 'Sprava',
     koristiTezinu: true,
     met: 4.0,
-    uputstvo: 'Konopac u visini lica/prsa, vuci prema očima/čelu i rotiraj podlaktice unazad.',
+    uputstvo:
+      'Konopac u visini lica/prsa, vuci prema očima/čelu i rotiraj podlaktice unazad.',
     mediaUrl: makeVideoUrl('cable face pull'),
   },
   {
@@ -224,7 +280,8 @@ export const EXERCISES_DB = [
     oprema: 'Slobodna težina',
     koristiTezinu: true,
     met: 6.5,
-    uputstvo: 'Šipka uz potkoljenice, čvrst core i ravna kičma, podiži opružanjem nogu i kukova.',
+    uputstvo:
+      'Šipka uz potkoljenice, čvrst core i ravna kičma, podiži opružanjem nogu i kukova.',
     mediaUrl: makeVideoUrl('conventional deadlift form'),
   },
   {
@@ -234,7 +291,8 @@ export const EXERCISES_DB = [
     oprema: 'Bez sprava',
     koristiTezinu: false,
     met: 3.8,
-    uputstvo: 'Na prostirci istovremeno blago podigni ruke i noge uz zatezanje leđa i gluteusa.',
+    uputstvo:
+      'Na prostirci istovremeno blago podigni ruke i noge uz zatezanje leđa i gluteusa.',
     mediaUrl: makeVideoUrl('superman exercise back'),
   },
   {
@@ -244,11 +302,34 @@ export const EXERCISES_DB = [
     oprema: 'Bez sprava',
     koristiTezinu: false,
     met: 5.0,
-    uputstvo: 'Tijelo u ravnoj liniji ispod šipke, povlači prsa gore i spuštaj kontrolisano.',
+    uputstvo:
+      'Tijelo u ravnoj liniji ispod šipke, povlači prsa gore i spuštaj kontrolisano.',
     mediaUrl: makeVideoUrl('inverted row bodyweight'),
   },
+  {
+    id: 'ledja-13',
+    naziv: 'Bird-Dog (Dijagonalno opružanje na podu)',
+    grupa: 'Leđa',
+    oprema: 'Bez sprava',
+    koristiTezinu: false,
+    met: 3.5,
+    uputstvo:
+      'Četveronožni položaj, istovremeno opruži suprotnu ruku i nogu uz miran trup.',
+    mediaUrl: makeVideoUrl('bird dog exercise form'),
+  },
+  {
+    id: 'ledja-14',
+    naziv: 'Dumbbell Pullover na klupi',
+    grupa: 'Leđa',
+    oprema: 'Slobodna težina',
+    koristiTezinu: true,
+    met: 4.6,
+    uputstvo:
+      'Gornji dio leđa na klupi, spuštaj bučicu iznad glave uz blagi pregib lakta i vrati do prsa.',
+    mediaUrl: makeVideoUrl('dumbbell pullover form'),
+  },
 
-  // ================= PRSA (12 vježbi) =================
+  // ================= PRSA (i potisci gornjeg dijela) =================
   {
     id: 'prsa-1',
     naziv: 'Bench Press ravna klupa (Šipka)',
@@ -256,7 +337,8 @@ export const EXERCISES_DB = [
     oprema: 'Slobodna težina',
     koristiTezinu: true,
     met: 5.5,
-    uputstvo: 'Lopatice spojene na klupi, laktovi pod ~45° u odnosu na trup, spuštaj šipku kontrolisano do sredine prsa.',
+    uputstvo:
+      'Lopatice spojene na klupi, laktovi pod ~45° u odnosu na trup, spuštaj šipku kontrolisano do sredine prsa.',
     mediaUrl: makeVideoUrl('barbell bench press'),
   },
   {
@@ -266,7 +348,8 @@ export const EXERCISES_DB = [
     oprema: 'Slobodna težina',
     koristiTezinu: true,
     met: 5.5,
-    uputstvo: 'Nagib klupe 30–45°, fokus na gornji dio prsa bez pretjeranog odvajanja laktova.',
+    uputstvo:
+      'Nagib klupe 30–45°, fokus na gornji dio prsa bez pretjeranog odvajanja laktova.',
     mediaUrl: makeVideoUrl('incline dumbbell bench press'),
   },
   {
@@ -276,7 +359,8 @@ export const EXERCISES_DB = [
     oprema: 'Slobodna težina',
     koristiTezinu: true,
     met: 5.5,
-    uputstvo: 'Veći opseg pokreta nego šipkom; u donjem položaju blago istegni prsa i potisni gore.',
+    uputstvo:
+      'Veći opseg pokreta nego šipkom; u donjem položaju blago istegni prsa i potisni gore.',
     mediaUrl: makeVideoUrl('flat dumbbell press'),
   },
   {
@@ -286,7 +370,8 @@ export const EXERCISES_DB = [
     oprema: 'Sprava',
     koristiTezinu: true,
     met: 5.0,
-    uputstvo: 'Ručke u visini sredine prsa, leđa naslonjena, guraj naprijed bez zaključavanja laktova.',
+    uputstvo:
+      'Ručke u visini sredine prsa, leđa naslonjena, guraj naprijed bez zaključavanja laktova.',
     mediaUrl: makeVideoUrl('chest press machine'),
   },
   {
@@ -296,7 +381,8 @@ export const EXERCISES_DB = [
     oprema: 'Sprava',
     koristiTezinu: true,
     met: 4.5,
-    uputstvo: 'Izolacija prsa — spoji ruke ispred prsa uz kontrolu i vrati sporo u istezanje.',
+    uputstvo:
+      'Izolacija prsa — spoji ruke ispred prsa uz kontrolu i vrati sporo u istezanje.',
     mediaUrl: makeVideoUrl('pec deck fly machine'),
   },
   {
@@ -306,7 +392,8 @@ export const EXERCISES_DB = [
     oprema: 'Sprava',
     koristiTezinu: true,
     met: 4.8,
-    uputstvo: 'Blagi iskorak za stabilnost, polukružni pokret ruku prema sredini uz stisak prsa.',
+    uputstvo:
+      'Blagi iskorak za stabilnost, polukružni pokret ruku prema sredini uz stisak prsa.',
     mediaUrl: makeVideoUrl('cable chest fly crossover'),
   },
   {
@@ -326,7 +413,8 @@ export const EXERCISES_DB = [
     oprema: 'Slobodna težina',
     koristiTezinu: true,
     met: 4.5,
-    uputstvo: 'Zadrži isti blagi ugao u laktovima tokom cijelog pokreta i fokusiraj se na istezanje prsa.',
+    uputstvo:
+      'Zadrži isti blagi ugao u laktovima tokom cijelog pokreta i fokusiraj se na istezanje prsa.',
     mediaUrl: makeVideoUrl('dumbbell chest fly'),
   },
   {
@@ -336,7 +424,8 @@ export const EXERCISES_DB = [
     oprema: 'Sprava',
     koristiTezinu: true,
     met: 5.8,
-    uputstvo: 'Blagi nagib trupa naprijed aktivira donji dio prsa; spuštaj se do ugodnog istezanja.',
+    uputstvo:
+      'Blagi nagib trupa naprijed aktivira donji dio prsa; spuštaj se do ugodnog istezanja.',
     mediaUrl: makeVideoUrl('assisted dip machine chest'),
   },
   {
@@ -346,7 +435,8 @@ export const EXERCISES_DB = [
     oprema: 'Bez sprava',
     koristiTezinu: false,
     met: 4.8,
-    uputstvo: 'Tijelo kao daska od glave do peta, šake malo šire od ramena, spuštaj prsa blizu poda.',
+    uputstvo:
+      'Tijelo kao daska od glave do peta, šake malo šire od ramena, spuštaj prsa blizu poda.',
     mediaUrl: makeVideoUrl('push up proper form'),
   },
   {
@@ -356,7 +446,8 @@ export const EXERCISES_DB = [
     oprema: 'Bez sprava',
     koristiTezinu: false,
     met: 4.2,
-    uputstvo: 'Odlična varijanta za kontrolu forme i postepenu progresiju ponavljanja.',
+    uputstvo:
+      'Odlična varijanta za kontrolu forme i postepenu progresiju ponavljanja.',
     mediaUrl: makeVideoUrl('incline push ups'),
   },
   {
@@ -369,8 +460,30 @@ export const EXERCISES_DB = [
     uputstvo: 'Veće opterećenje na gornji dio prsa i ramena uz čvrst core.',
     mediaUrl: makeVideoUrl('decline push ups'),
   },
+  {
+    id: 'prsa-13',
+    naziv: 'Potisak bučicama za ramena (Shoulder Press)',
+    grupa: 'Prsa',
+    oprema: 'Slobodna težina',
+    koristiTezinu: true,
+    met: 5.0,
+    uputstvo:
+      'Uspravan trup i aktivan core, potiskuj bučice iznad glave bez pretjeranog izvijanja leđa.',
+    mediaUrl: makeVideoUrl('dumbbell shoulder press form'),
+  },
+  {
+    id: 'prsa-14',
+    naziv: 'Bočno podizanje bučica za ramena (Lateral Raise)',
+    grupa: 'Prsa',
+    oprema: 'Slobodna težina',
+    koristiTezinu: true,
+    met: 4.2,
+    uputstvo:
+      'Blag pregib u laktu, podiži ruke u stranu do visine ramena uz kontrolisano spuštanje.',
+    mediaUrl: makeVideoUrl('dumbbell lateral raise form'),
+  },
 
-  // ================= CORE (12 vježbi) =================
+  // ================= CORE =================
   {
     id: 'core-1',
     naziv: 'Plank (Izdržaj na podlakticama)',
@@ -378,7 +491,8 @@ export const EXERCISES_DB = [
     oprema: 'Bez sprava',
     koristiTezinu: false,
     met: 3.5,
-    uputstvo: 'Laktovi ispod ramena, zategni stomak i gluteuse, nemoj propadati u donjim leđima.',
+    uputstvo:
+      'Laktovi ispod ramena, zategni stomak i gluteuse, nemoj propadati u donjim leđima.',
     mediaUrl: makeVideoUrl('forearm plank form'),
   },
   {
@@ -388,7 +502,8 @@ export const EXERCISES_DB = [
     oprema: 'Bez sprava',
     koristiTezinu: false,
     met: 3.5,
-    uputstvo: 'Tijelo u ravnoj liniji na boku, kukovi podignuti, radi bočne trbušnjake i stabilnost.',
+    uputstvo:
+      'Tijelo u ravnoj liniji na boku, kukovi podignuti, radi bočne trbušnjake i stabilnost.',
     mediaUrl: makeVideoUrl('side plank form'),
   },
   {
@@ -398,7 +513,8 @@ export const EXERCISES_DB = [
     oprema: 'Bez sprava',
     koristiTezinu: false,
     met: 3.5,
-    uputstvo: 'Donji dio leđa zalijepljen za pod; naizmjenično opružaj suprotnu ruku i nogu.',
+    uputstvo:
+      'Donji dio leđa zalijepljen za pod; naizmjenično opružaj suprotnu ruku i nogu.',
     mediaUrl: makeVideoUrl('dead bug core exercise'),
   },
   {
@@ -408,7 +524,8 @@ export const EXERCISES_DB = [
     oprema: 'Bez sprava',
     koristiTezinu: false,
     met: 4.0,
-    uputstvo: 'Blago odvoji lopatice i noge od poda uz stisnut stomak bez naprezanja vrata.',
+    uputstvo:
+      'Blago odvoji lopatice i noge od poda uz stisnut stomak bez naprezanja vrata.',
     mediaUrl: makeVideoUrl('hollow body hold'),
   },
   {
@@ -418,7 +535,8 @@ export const EXERCISES_DB = [
     oprema: 'Bez sprava',
     koristiTezinu: false,
     met: 4.2,
-    uputstvo: 'Spuštaj noge sporo i kontrolisano samo dok donja leđa ostaju na podlozi.',
+    uputstvo:
+      'Spuštaj noge sporo i kontrolisano samo dok donja leđa ostaju na podlozi.',
     mediaUrl: makeVideoUrl('lying leg raises abs'),
   },
   {
@@ -428,7 +546,8 @@ export const EXERCISES_DB = [
     oprema: 'Bez sprava',
     koristiTezinu: false,
     met: 4.0,
-    uputstvo: 'Blagi nagib trupa unazad, rotiraj trup lijevo-desno kontrolisano.',
+    uputstvo:
+      'Blagi nagib trupa unazad, rotiraj trup lijevo-desno kontrolisano.',
     mediaUrl: makeVideoUrl('russian twist abs'),
   },
   {
@@ -438,7 +557,8 @@ export const EXERCISES_DB = [
     oprema: 'Bez sprava',
     koristiTezinu: false,
     met: 6.5,
-    uputstvo: 'Iz pozicije visokog planka privlači koljena prema prsima uz čvrst trup.',
+    uputstvo:
+      'Iz pozicije visokog planka privlači koljena prema prsima uz čvrst trup.',
     mediaUrl: makeVideoUrl('mountain climbers exercise'),
   },
   {
@@ -468,7 +588,8 @@ export const EXERCISES_DB = [
     oprema: 'Sprava',
     koristiTezinu: true,
     met: 4.8,
-    uputstvo: 'Leđa uz naslon, podiži koljena ili opružene noge bez prevelikog njihanja.',
+    uputstvo:
+      'Leđa uz naslon, podiži koljena ili opružene noge bez prevelikog njihanja.',
     mediaUrl: makeVideoUrl('hanging knee raise captains chair'),
   },
   {
@@ -478,7 +599,8 @@ export const EXERCISES_DB = [
     oprema: 'Slobodna težina',
     koristiTezinu: true,
     met: 5.5,
-    uputstvo: 'Zategnut core od početka do kraja, kotrljaj naprijed samo onoliko koliko možeš zadržati ravna leđa.',
+    uputstvo:
+      'Zategnut core od početka do kraja, kotrljaj naprijed samo onoliko koliko možeš zadržati ravna leđa.',
     mediaUrl: makeVideoUrl('ab wheel rollout'),
   },
   {
@@ -488,7 +610,30 @@ export const EXERCISES_DB = [
     oprema: 'Sprava',
     koristiTezinu: true,
     met: 4.5,
-    uputstvo: 'Rotacija dolazi iz trupa i kukova dok ruke ostaju opružene i stabilne.',
+    uputstvo:
+      'Rotacija dolazi iz trupa i kukova dok ruke ostaju opružene i stabilne.',
     mediaUrl: makeVideoUrl('cable woodchopper core'),
+  },
+  {
+    id: 'core-13',
+    naziv: 'Trbušnjaci / Sit-Ups na prostirci',
+    grupa: 'Core',
+    oprema: 'Bez sprava',
+    koristiTezinu: false,
+    met: 4.4,
+    uputstvo:
+      'Kontrolisan podizaj trupa aktivacijom trbušnog zida bez trzanja vrata i uz miran dah.',
+    mediaUrl: makeVideoUrl('sit ups proper form'),
+  },
+  {
+    id: 'core-14',
+    naziv: 'Flutter Kicks (Makazice nogama ležeći)',
+    grupa: 'Core',
+    oprema: 'Bez sprava',
+    koristiTezinu: false,
+    met: 4.6,
+    uputstvo:
+      'Donji dio leđa uz podlogu, naizmjenični mali zamasi nogama uz aktivan donji stomak.',
+    mediaUrl: makeVideoUrl('flutter kicks core exercise'),
   },
 ];

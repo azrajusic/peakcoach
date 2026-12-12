@@ -765,3 +765,76 @@ const server = app.listen(port, '0.0.0.0', () => {
 server.on('error', (err) => {
   console.error('SERVER LISTEN ERROR:', err);
 });
+// Poruke trenera za određenog klijenta i datum
+app.get('/api/coach-notes', async (req, res) => {
+  try {
+    const clientKey = String(req.query.clientKey || '').trim().toLowerCase();
+    if (!clientKey) {
+      return res.status(400).json({ error: 'Nedostaje clientKey.' });
+    }
+    const db = await connectToMongo();
+    const notes = await db
+      .collection('coach_notes')
+      .find({ clientKey })
+      .sort({ isoDate: -1, updatedAt: -1 })
+      .toArray();
+
+    return res.json({
+      notes: notes.map((n) => ({
+        id: String(n._id),
+        clientKey: n.clientKey,
+        isoDate: n.isoDate,
+        message: n.message,
+        updatedAt: n.updatedAt,
+      })),
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/coach-notes', requireAdmin, async (req, res) => {
+  try {
+    const clientKey = String(req.body?.clientKey || '').trim().toLowerCase();
+    const isoDate = String(req.body?.isoDate || '').trim();
+    const message = String(req.body?.message || '').trim();
+
+    if (!clientKey || !isoDate) {
+      return res.status(400).json({ error: 'Potrebni su clientKey i isoDate.' });
+    }
+
+    const db = await connectToMongo();
+    if (!message) {
+      await db.collection('coach_notes').deleteOne({ clientKey, isoDate });
+      return res.json({ deleted: true, clientKey, isoDate });
+    }
+
+    const doc = {
+      clientKey,
+      isoDate,
+      message,
+      trainerEmail: req.adminEmail || '',
+      updatedAt: new Date(),
+    };
+
+    await db
+      .collection('coach_notes')
+      .updateOne({ clientKey, isoDate }, { $set: doc }, { upsert: true });
+
+    const saved = await db
+      .collection('coach_notes')
+      .findOne({ clientKey, isoDate });
+
+    return res.json({
+      note: {
+        id: String(saved._id),
+        clientKey: saved.clientKey,
+        isoDate: saved.isoDate,
+        message: saved.message,
+        updatedAt: saved.updatedAt,
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});

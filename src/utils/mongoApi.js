@@ -202,3 +202,31 @@ export async function deleteCloudWorkout(id) {
   if (!res.ok) throw new Error('Greška pri brisanju treninga iz MongoDB');
   return res.json();
 }
+export async function fetchCoachNotes(clientKey) {
+  const cleanKey = String(clientKey || '').trim().toLowerCase();
+  if (!cleanKey) return { notes: [] };
+  const res = await fetch(
+    `${API_BASE}/api/coach-notes?clientKey=${encodeURIComponent(cleanKey)}`
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'Greška pri učitavanju poruka trenera.');
+  }
+  return data;
+}
+
+export async function saveCoachNote(clientKey, isoDate, message, token) {
+  const res = await fetch(`${API_BASE}/api/coach-notes`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ clientKey, isoDate, message }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'Greška pri čuvanju poruke trenera.');
+  }
+  return data;
+}

@@ -17,20 +17,22 @@ import {
   assignWorkoutToClient,
   markWorkoutCompleted,
   deleteCloudWorkout,
+  fetchCoachNotes,
+  saveCoachNote,
 } from './utils/mongoApi';
 import {
   ACTIVITY_FACTORS,
   calculateBMR,
-  calculateExerciseCalories,
   calculateGoalNutrition,
   calculateTDEE,
 } from './utils/calculators';
-import { EXERCISES_DB, MUSCLE_GROUPS } from './data/exercises';
+import { EXERCISES_DB } from './data/exercises';
 import { GOAL_GUIDES, generateWeeklyMealPlan } from './data/mealPlans';
 import PeakLogo from './components/PeakLogo';
 import './App.css';
 
-const STORAGE_PREFIX = 'peakcoach_client_v3_';
+const STORAGE_PREFIX = 'peakcoach_client_v4_';
+const NOTES_PREFIX = 'peakcoach_notes_v1_';
 const LAST_CLIENT_EMAIL_KEY = 'peakcoach_last_client_email_v1';
 const ADMIN_TOKEN_KEY = 'peakcoach_admin_token_v1';
 const ADMIN_EMAIL_KEY = 'peakcoach_admin_email_v1';
@@ -44,6 +46,149 @@ const DEFAULT_PROFILE = {
   cilj: 'definicija',
   sedmicniGubitakKg: 0.5,
 };
+
+const WORKOUT_OFFERS = [
+  {
+    id: 'offer-glute-legs',
+    naziv: 'Donji dio i gluteus (fokus)',
+    opis: 'Trening snage za noge i gluteus',
+    tip: 'Snaga',
+    grupa: 'Noge',
+    oprema: 'Sprava / Šipka',
+    serije: 4,
+    ponavljanja: 12,
+    kilazaKg: 40,
+    kcal: 240,
+    bazenVjezbi: [
+      'Čučanj sa šipkom — 4x12',
+      'Leg press (potisak nogama) — 4x12',
+      'Rumunsko mrtvo dizanje (RDL) — 3x12',
+      'Ekstenzija / pregib nogu na spravi — 3x15',
+      'Bugarski iskorak — 3x10 po nozi',
+      'Hip thrust — 4x12',
+      'Iskoraci u hodu — 3x12 po nozi',
+      'Listovi na spravi — 4x15',
+    ],
+  },
+  {
+    id: 'offer-upper-tone',
+    naziv: 'Gornji dio i definicija ruku',
+    opis: 'Trening snage za prsa, leđa i ruke',
+    tip: 'Snaga',
+    grupa: 'Prsa',
+    oprema: 'Sprava / Bučice',
+    serije: 3,
+    ponavljanja: 12,
+    kilazaKg: 25,
+    kcal: 195,
+    bazenVjezbi: [
+      'Potisak sa grudi (bench / sprava) — 3x12',
+      'Veslanje na sajli / spravi — 3x12',
+      'Lat pulldown — 3x12',
+      'Kosi potisak bučicama — 3x12',
+      'Potisak iznad glave za ramena — 3x12',
+      'Bočno podizanje za ramena — 3x15',
+      'Biceps pregib + triceps ekstenzija — 3x15',
+      'Face pull na sajli — 3x15',
+    ],
+  },
+  {
+    id: 'offer-full-cardio',
+    naziv: 'Kardio i sagorijevanje kalorija',
+    opis: 'Kardio blokovi za izdržljivost i kondiciju',
+    tip: 'Kardio',
+    grupa: 'Kardio',
+    oprema: 'Orbitek / Traka / Pod',
+    trajanjeMin: 30,
+    kcal: 260,
+    bazenVjezbi: [
+      '5 min lagano zagrijavanje i mobilnost',
+      '15 min eliptični trenažer (umjereni tempo)',
+      '10 min brzi hod na nagibu ili trčanje',
+      '8 min intervali na trenažeru',
+      '5 min smirivanje i istezanje',
+      'Skokovi sa konopcem ili jumping jacks — 3x45s',
+    ],
+  },
+  {
+    id: 'offer-core-conditioning',
+    naziv: 'Core i kondicija (bez sprava)',
+    opis: 'Funkcionalni trening vlastitom težinom',
+    tip: 'Snaga',
+    grupa: 'Core',
+    oprema: 'Bez sprava',
+    serije: 4,
+    ponavljanja: 15,
+    kilazaKg: 0,
+    kcal: 170,
+    bazenVjezbi: [
+      'Čučnjevi vlastitom težinom — 4x15',
+      'Iskoraci naizmjenično — 3x12 po nozi',
+      'Plank — 3x45 sekundi',
+      'Trbušnjaci (crunches) — 3x20',
+      'Mountain climbers — 3x40s',
+      'Dead bug — 3x12 po strani',
+      'Russian twist — 3x20',
+      'Sklekovi — 3x10–15',
+    ],
+  },
+];
+
+const EXTRA_HIIT_POOL = [
+  'Burpees (40s rad / 20s pauza)',
+  'High Knees / Visoki skip (40s rad / 20s pauza)',
+  'Jumping Jacks (40s rad / 20s pauza)',
+  'Skaters / Bočni skokovi (40s rad / 20s pauza)',
+  'Mountain Climbers (40s rad / 20s pauza)',
+  'Jump Squats / Skok čučnjevi (40s rad / 20s pauza)',
+  'Alternating Reverse Lunges (40s rad / 20s pauza)',
+  'Push-Ups / Sklekovi (40s rad / 20s pauza)',
+  'Plank Shoulder Taps (40s rad / 20s pauza)',
+  'Bicycle Crunches (40s rad / 20s pauza)',
+  'Russian Twists (40s rad / 20s pauza)',
+  'Flutter Kicks (40s rad / 20s pauza)',
+  'Bear Crawl / Medvjeđi hod (40s rad / 20s pauza)',
+  'Inchworms / Hod na šake (40s rad / 20s pauza)',
+];
+
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function makeYtSearchUrl(exerciseLabel) {
+  const cleaned = String(exerciseLabel || '')
+    .split('—')[0]
+    .split('(')[0]
+    .trim();
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(
+    `${cleaned} exercise form`
+  )}`;
+}
+
+// Svaki put daje drugačiji izbor vježbi za gotov trening
+function pickRandomOfferExercises(offer, count = 4) {
+  if (!offer) return [];
+  const pool =
+    Array.isArray(offer.bazenVjezbi) && offer.bazenVjezbi.length > 0
+      ? offer.bazenVjezbi
+      : offer.vjezbe || [];
+  const shuffled = shuffleArray(pool);
+  return shuffled.slice(0, Math.min(shuffled.length, count));
+}
+
+// Random funkcija za HIIT trening od 8 do 10 vježbi
+function pickRandomHiitExercises() {
+  const dbLabels = EXERCISES_DB.map((ex) => `${ex.naziv} (40s rad / 20s pauza)`);
+  const combined = Array.from(new Set([...EXTRA_HIIT_POOL, ...dbLabels]));
+  const shuffled = shuffleArray(combined);
+  const count = 8 + Math.floor(Math.random() * 3); // 8, 9 ili 10 vježbi
+  return shuffled.slice(0, Math.min(shuffled.length, count));
+}
 
 function cleanCodeInput(raw) {
   return String(raw || '')
@@ -120,7 +265,8 @@ function readLocalClientBundle(userKey) {
       ? parsed.loggedWorkouts.map((item) => ({
           ...item,
           isoDate: item.isoDate || todayIso,
-          status: item.status || 'completed',
+          status: item.status === 'completed' ? 'completed' : 'assigned',
+          vjezbe: Array.isArray(item.vjezbe) ? item.vjezbe : [],
         }))
       : [];
     return {
@@ -138,7 +284,43 @@ function writeLocalClientBundle(userKey, bundle) {
   try {
     localStorage.setItem(`${STORAGE_PREFIX}${userKey}`, JSON.stringify(bundle));
   } catch {
-    // ignoriši greške skladištenja ako nije dostupno
+    // ignoriši
+  }
+}
+
+function appendWorkoutToLocalClient(clientKey, workoutItem) {
+  const cleanKey = String(clientKey || '').trim().toLowerCase();
+  if (!cleanKey) return;
+  const existing = readLocalClientBundle(cleanKey) || {
+    profile: DEFAULT_PROFILE,
+    trainerCode: '',
+    loggedWorkouts: [],
+  };
+  const filtered = (existing.loggedWorkouts || []).filter(
+    (w) => w.id !== workoutItem.id
+  );
+  writeLocalClientBundle(cleanKey, {
+    ...existing,
+    loggedWorkouts: [workoutItem, ...filtered],
+  });
+}
+
+function readLocalNotes(clientKey) {
+  if (!clientKey) return {};
+  try {
+    const raw = localStorage.getItem(`${NOTES_PREFIX}${clientKey}`);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalNotes(clientKey, notesMap) {
+  if (!clientKey) return;
+  try {
+    localStorage.setItem(`${NOTES_PREFIX}${clientKey}`, JSON.stringify(notesMap));
+  } catch {
+    // ignoriši
   }
 }
 
@@ -160,8 +342,7 @@ function ProgressChart({ workouts }) {
   if (series.length === 0) {
     return (
       <p className="muted small mt-12">
-        Još nema upisanih treninga za prikaz grafika. Dodaj prvi trening u
-        sekciji „Moji treninzi“ i ovdje će se prikazati linija napretka.
+        Još nema upisanih treninga za prikaz grafika.
       </p>
     );
   }
@@ -193,8 +374,6 @@ function ProgressChart({ workouts }) {
         },${padTop + innerH}`
       : '';
 
-  const gridTicks = [0, 0.5, 1];
-
   return (
     <div className="mt-12" style={{ width: '100%', overflowX: 'auto' }}>
       <svg
@@ -204,14 +383,14 @@ function ProgressChart({ workouts }) {
           minWidth: '320px',
           height: 'auto',
           display: 'block',
-          background: '#f8fafc',
-          border: '1px solid #e2e8f0',
-          borderRadius: '12px',
+          background: '#0b101b',
+          border: '1px solid #22304a',
+          borderRadius: '14px',
         }}
         role="img"
         aria-label="Grafik potrošenih kalorija po danima"
       >
-        {gridTicks.map((ratio) => {
+        {[0, 0.5, 1].map((ratio) => {
           const y = padTop + innerH - ratio * innerH;
           const labelVal = Math.round(maxVal * ratio);
           return (
@@ -221,7 +400,7 @@ function ProgressChart({ workouts }) {
                 y1={y}
                 x2={width - padRight}
                 y2={y}
-                stroke="#e2e8f0"
+                stroke="#1e293b"
                 strokeWidth="1"
               />
               <text
@@ -229,7 +408,7 @@ function ProgressChart({ workouts }) {
                 y={y + 4}
                 textAnchor="end"
                 fontSize="11"
-                fill="#64748b"
+                fill="#94a3b8"
               >
                 {labelVal}
               </text>
@@ -238,13 +417,13 @@ function ProgressChart({ workouts }) {
         })}
 
         {areaPoints && (
-          <polygon points={areaPoints} fill="rgba(15, 118, 110, 0.12)" />
+          <polygon points={areaPoints} fill="rgba(16, 185, 129, 0.16)" />
         )}
 
         {points.length > 1 && (
           <polyline
             fill="none"
-            stroke="#0f766e"
+            stroke="#10b981"
             strokeWidth="3"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -258,8 +437,8 @@ function ProgressChart({ workouts }) {
               cx={p.x}
               cy={p.y}
               r="5"
-              fill="#0f766e"
-              stroke="#ffffff"
+              fill="#34d399"
+              stroke="#0b101b"
               strokeWidth="2"
             />
             <text
@@ -268,7 +447,7 @@ function ProgressChart({ workouts }) {
               textAnchor="middle"
               fontSize="11"
               fontWeight="700"
-              fill="#0f172a"
+              fill="#f8fafc"
             >
               {p.kcal}
             </text>
@@ -277,7 +456,7 @@ function ProgressChart({ workouts }) {
               y={height - 12}
               textAnchor="middle"
               fontSize="11"
-              fill="#475569"
+              fill="#94a3b8"
             >
               {formatShortDay(p.date)}
             </text>
@@ -316,7 +495,6 @@ export default function App() {
     month: now.getMonth(),
   });
 
-  // Uloga (admin = trener, client = klijent) i prijava
   const [role, setRole] = useState(savedAdminToken ? 'admin' : 'client');
   const [selectedRoleChoice, setSelectedRoleChoice] = useState(
     savedAdminToken ? 'trainer' : 'client'
@@ -340,70 +518,65 @@ export default function App() {
   const [authMessage, setAuthMessage] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
 
-  // Jedinstveni kod trenera (admin)
   const [adminTrainerCode, setAdminTrainerCode] = useState('');
   const [regeneratingCode, setRegeneratingCode] = useState(false);
 
-  // Promjena admin šifre
   const [oldAdminPass, setOldAdminPass] = useState('');
   const [newAdminPass, setNewAdminPass] = useState('');
   const [changingPass, setChangingPass] = useState(false);
 
-  // Brendiranje i lista klijenata
   const [brandName, setBrandName] = useState('PeakCoach');
   const [brandInput, setBrandInput] = useState('');
   const [brandSaving, setBrandSaving] = useState(false);
   const [clientsList, setClientsList] = useState([]);
   const [inspectedClientKey, setInspectedClientKey] = useState('');
 
-  // Zadavanje treninga klijentu i označavanje kao urađeno
+  // Mod: 'gotov' | 'rucno' | 'hiit'
+  const [builderMode, setBuilderMode] = useState('gotov');
+
+  // Gotov trening + nasumično izvučene vježbe za taj odabir
+  const [selectedOfferId, setSelectedOfferId] = useState('');
+  const [currentOfferExercises, setCurrentOfferExercises] = useState([]);
+
+  // Ručno odabrane vježbe za klijenta
+  const [customTitle, setCustomTitle] = useState('Trening po izboru trenera');
+  const [pickedExerciseIds, setPickedExerciseIds] = useState([]);
+
+  // Nasumični HIIT trening (8–10 vježbi)
+  const [hiitExercises, setHiitExercises] = useState(() =>
+    pickRandomHiitExercises()
+  );
+
+  // Poruke trenera po datumu ({ [isoDate]: string })
+  const [coachNotesByDate, setCoachNotesByDate] = useState({});
+  const [noteDateInput, setNoteDateInput] = useState(todayIso);
+  const [noteTextInput, setNoteTextInput] = useState('');
+  const [savingNote, setSavingNote] = useState(false);
+
   const [assignClientKey, setAssignClientKey] = useState('');
-  const [assignTitle, setAssignTitle] = useState('');
   const [assignDate, setAssignDate] = useState(todayIso);
-  const [assignType, setAssignType] = useState('Snaga');
-  const [assignGroup, setAssignGroup] = useState('Noge');
-  const [assignEquipment, setAssignEquipment] = useState('Sprava');
-  const [assignSets, setAssignSets] = useState(3);
-  const [assignReps, setAssignReps] = useState(12);
-  const [assignWeightKg, setAssignWeightKg] = useState(0);
-  const [assignMinutes, setAssignMinutes] = useState(25);
-  const [assignKcal, setAssignKcal] = useState(180);
+  const [assignKcal, setAssignKcal] = useState(240);
   const [assigningWorkout, setAssigningWorkout] = useState(false);
   const [completingWorkoutId, setCompletingWorkoutId] = useState('');
 
-  // Prilagođeni 7-dnevni jelovnik iz MongoDB-a
   const [editableWeeklyMeals, setEditableWeeklyMeals] = useState(null);
   const [editingMealId, setEditingMealId] = useState(null);
   const [mealStatusMessage, setMealStatusMessage] = useState('');
   const [mealSaving, setMealSaving] = useState(false);
 
-  // PWA instalacija
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [installHint, setInstallHint] = useState('');
 
-  // Aktivna sekcija nakon prijave
   const [activeTab, setActiveTab] = useState(
-    savedAdminToken ? 'klijenti' : 'trening'
+    savedAdminToken ? 'klijenti' : 'danas'
   );
-  const [workoutType, setWorkoutType] = useState('Snaga');
-  const [selectedGroup, setSelectedGroup] = useState('Noge');
-  const [equipmentFilter, setEquipmentFilter] = useState('Sve');
-
-  const firstGroupExercise =
-    EXERCISES_DB.find((ex) => ex.grupa === 'Noge') || EXERCISES_DB[0];
-
-  const [selectedExerciseId, setSelectedExerciseId] = useState(
-    firstGroupExercise.id
-  );
-  const [sets, setSets] = useState(3);
-  const [reps, setReps] = useState(12);
-  const [workingWeightKg, setWorkingWeightKg] = useState(20);
-  const [cardioMinutes, setCardioMinutes] = useState(25);
-  const [cardioType, setCardioType] = useState('Eliptični trenažer (Orbitek)');
   const [selectedDayIndex, setSelectedDayIndex] = useState(0);
 
   const activeUserKey =
     inspectedClientKey || (authUser?.email ? getUserKey(email, authUser) : '');
+
+  const noteTargetClientKey =
+    role === 'admin' ? assignClientKey || inspectedClientKey : activeUserKey;
 
   useEffect(() => {
     if (inspectedClientKey) {
@@ -412,6 +585,42 @@ export default function App() {
       setAssignClientKey(clientsList[0].userKey);
     }
   }, [inspectedClientKey, clientsList, assignClientKey]);
+
+  useEffect(() => {
+    if (!noteTargetClientKey) {
+      setCoachNotesByDate({});
+      setNoteTextInput('');
+      return;
+    }
+
+    let active = true;
+    const localMap = readLocalNotes(noteTargetClientKey);
+    setCoachNotesByDate(localMap);
+    setNoteTextInput(localMap[noteDateInput] || '');
+
+    fetchCoachNotes(noteTargetClientKey)
+      .then((data) => {
+        if (!active || !Array.isArray(data?.notes)) return;
+        const mapFromCloud = { ...localMap };
+        data.notes.forEach((n) => {
+          if (n.isoDate && n.message) {
+            mapFromCloud[n.isoDate] = n.message;
+          }
+        });
+        setCoachNotesByDate(mapFromCloud);
+        writeLocalNotes(noteTargetClientKey, mapFromCloud);
+        setNoteTextInput(mapFromCloud[noteDateInput] || '');
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [noteTargetClientKey]);
+
+  useEffect(() => {
+    setNoteTextInput(coachNotesByDate[noteDateInput] || '');
+  }, [noteDateInput, coachNotesByDate]);
 
   useEffect(() => {
     let active = true;
@@ -493,9 +702,39 @@ export default function App() {
         const nextProfile = data?.profile
           ? { ...DEFAULT_PROFILE, ...data.profile }
           : localBundle?.profile || DEFAULT_PROFILE;
-        const nextWorkouts = Array.isArray(data?.workouts)
-          ? data.workouts
-          : localBundle?.loggedWorkouts || [];
+
+        const cloudWorkouts = Array.isArray(data?.workouts)
+          ? data.workouts.map((item) => ({
+              ...item,
+              status: item.status === 'completed' ? 'completed' : 'assigned',
+              vjezbe: Array.isArray(item.vjezbe) ? item.vjezbe : [],
+            }))
+          : [];
+
+        const localWorkouts = localBundle?.loggedWorkouts || [];
+        const mergedMap = new Map();
+        [...cloudWorkouts, ...localWorkouts].forEach((w) => {
+          const k = w.id || `${w.isoDate}-${w.naziv}`;
+          const prev = mergedMap.get(k);
+          if (!prev) {
+            mergedMap.set(k, w);
+          } else {
+            mergedMap.set(k, {
+              ...prev,
+              ...w,
+              status:
+                prev.status === 'completed' || w.status === 'completed'
+                  ? 'completed'
+                  : 'assigned',
+              vjezbe:
+                Array.isArray(w.vjezbe) && w.vjezbe.length > 0
+                  ? w.vjezbe
+                  : prev.vjezbe || [],
+            });
+          }
+        });
+
+        const nextWorkouts = Array.from(mergedMap.values());
         const cloudCode = cleanCodeInput(data?.trainerCode || '');
         const resolvedCode = cloudCode || localBundle?.trainerCode || '';
 
@@ -660,7 +899,7 @@ export default function App() {
       setPassword('');
       setClientTrainerCode(savedCode);
       setTrainerCodeInput(savedCode);
-      setActiveTab('trening');
+      setActiveTab('danas');
       localStorage.setItem(LAST_CLIENT_EMAIL_KEY, cleanEmail);
       sessionStorage.removeItem(ADMIN_TOKEN_KEY);
       sessionStorage.removeItem(ADMIN_EMAIL_KEY);
@@ -690,8 +929,8 @@ export default function App() {
       await saveCloudProfile(cleanEmail, profile, nextCode);
       setAuthMessage(
         nextCode
-          ? `Povezani ste sa trenerom (kod: ${nextCode}). Vaš profil je vidljiv tom treneru.`
-          : 'Kod trenera je uklonjen (nalog nije povezan ni sa jednim trenerom).'
+          ? `Povezani ste sa trenerom (kod: ${nextCode}).`
+          : 'Kod trenera je uklonjen.'
       );
     } catch (err) {
       setAuthMessage(err.message || 'Greška pri povezivanju sa trenerom.');
@@ -704,7 +943,7 @@ export default function App() {
     try {
       const data = await regenerateTrainerCode(adminToken);
       setAdminTrainerCode(data.trainerCode);
-      setAuthMessage(`Novi jedinstveni kod trenera je kreiran: ${data.trainerCode}`);
+      setAuthMessage(`Novi kod trenera: ${data.trainerCode}`);
     } catch (err) {
       setAuthMessage(err.message || 'Greška pri generisanju koda.');
     } finally {
@@ -726,7 +965,7 @@ export default function App() {
       await changeAdminPassword(oldAdminPass, newAdminPass, adminToken);
       setOldAdminPass('');
       setNewAdminPass('');
-      setAuthMessage('Šifra je uspješno promijenjena i sačuvana u bazi.');
+      setAuthMessage('Šifra je uspješno promijenjena.');
     } catch (err) {
       setAuthMessage(err.message);
     } finally {
@@ -742,11 +981,7 @@ export default function App() {
       const data = await saveBranding(cleanBrand, adminToken);
       setBrandName(data.brandName);
       setBrandInput(data.brandName === 'PeakCoach' ? '' : data.brandName);
-      setAuthMessage(
-        data.brandName === 'PeakCoach'
-          ? 'Prikazuje se zadani naziv brenda: PeakCoach.'
-          : `Naziv brenda je sačuvan: ${data.brandName}.`
-      );
+      setAuthMessage(`Naziv brenda: ${data.brandName}`);
     } catch (err) {
       setAuthMessage(err.message);
     } finally {
@@ -767,7 +1002,7 @@ export default function App() {
       } catch {
         // ignoriši
       }
-      setAuthMessage(`Klijent ${clientUserKey} je obrisan iz vaše liste i baze.`);
+      setAuthMessage(`Klijent ${clientUserKey} je obrisan.`);
     } catch (err) {
       setAuthMessage(err.message || 'Greška pri brisanju klijenta.');
     }
@@ -791,10 +1026,51 @@ export default function App() {
     setOldAdminPass('');
     setNewAdminPass('');
     setEditingMealId(null);
+    setSelectedOfferId('');
+    setCurrentOfferExercises([]);
+    setPickedExerciseIds([]);
     setAuthMessage('');
     localStorage.removeItem(LAST_CLIENT_EMAIL_KEY);
     sessionStorage.removeItem(ADMIN_TOKEN_KEY);
     sessionStorage.removeItem(ADMIN_EMAIL_KEY);
+  };
+
+  const handleSaveCoachNote = async (e) => {
+    e.preventDefault();
+    if (!noteTargetClientKey || !noteDateInput) return;
+    const cleanMsg = noteTextInput.trim();
+
+    setSavingNote(true);
+    const nextMap = { ...coachNotesByDate };
+    if (cleanMsg) {
+      nextMap[noteDateInput] = cleanMsg;
+    } else {
+      delete nextMap[noteDateInput];
+    }
+    setCoachNotesByDate(nextMap);
+    writeLocalNotes(noteTargetClientKey, nextMap);
+
+    try {
+      await saveCoachNote(
+        noteTargetClientKey,
+        noteDateInput,
+        cleanMsg,
+        adminToken
+      );
+      setAuthMessage(
+        cleanMsg
+          ? `Poruka trenera za ${formatReadableDate(noteDateInput)} je sačuvana.`
+          : `Poruka za ${formatReadableDate(noteDateInput)} je obrisana.`
+      );
+    } catch {
+      setAuthMessage(
+        cleanMsg
+          ? `Poruka za ${formatReadableDate(noteDateInput)} je sačuvana za klijenta ${noteTargetClientKey}.`
+          : `Poruka za ${formatReadableDate(noteDateInput)} je uklonjena.`
+      );
+    } finally {
+      setSavingNote(false);
+    }
   };
 
   const handleMealFieldChange = (mealId, field, value) => {
@@ -823,12 +1099,7 @@ export default function App() {
   };
 
   const handleSaveCustomMealPlan = async () => {
-    if (role !== 'admin' || !adminToken) {
-      setMealStatusMessage(
-        'Samo prijavljeni trener može sačuvati izmjene jelovnika.'
-      );
-      return;
-    }
+    if (role !== 'admin' || !adminToken) return;
 
     const planToSave =
       editableWeeklyMeals ||
@@ -842,227 +1113,293 @@ export default function App() {
     try {
       await saveCustomMealPlan(profile.cilj, planToSave, adminToken);
       setEditingMealId(null);
-      setMealStatusMessage(
-        `Jelovnik za cilj „${profile.cilj}“ je sačuvan u bazu i vidljiv klijentima.`
-      );
+      setMealStatusMessage(`Jelovnik za cilj „${profile.cilj}“ je sačuvan.`);
     } catch (err) {
-      setMealStatusMessage(`Greška pri čuvanju: ${err.message}`);
+      setMealStatusMessage(`Greška: ${err.message}`);
     } finally {
       setMealSaving(false);
     }
   };
 
-  const filteredExercises = EXERCISES_DB.filter((ex) => {
-    const matchesGroup = ex.grupa === selectedGroup;
-    const matchesEquipment =
-      equipmentFilter === 'Sve' || ex.oprema === equipmentFilter;
-    return matchesGroup && matchesEquipment;
-  });
-
-  const activeExercise =
-    EXERCISES_DB.find((ex) => ex.id === selectedExerciseId) ||
-    filteredExercises[0] ||
-    EXERCISES_DB[0];
-
-  const handleGroupChange = (group) => {
-    setSelectedGroup(group);
-    const nextList = EXERCISES_DB.filter(
-      (ex) =>
-        ex.grupa === group &&
-        (equipmentFilter === 'Sve' || ex.oprema === equipmentFilter)
-    );
-    const fallback = nextList[0] || EXERCISES_DB.find((ex) => ex.grupa === group);
-    if (fallback) {
-      setSelectedExerciseId(fallback.id);
+  const handleSelectOffer = (offerId) => {
+    setSelectedOfferId(offerId);
+    const offer = WORKOUT_OFFERS.find((o) => o.id === offerId);
+    if (!offer) {
+      setCurrentOfferExercises([]);
+      return;
     }
+    setCurrentOfferExercises(pickRandomOfferExercises(offer, 4));
+    setAssignKcal(offer.kcal || 220);
   };
 
-  const handleEquipmentFilterChange = (eq) => {
-    setEquipmentFilter(eq);
-    const nextList = EXERCISES_DB.filter(
-      (ex) => ex.grupa === selectedGroup && (eq === 'Sve' || ex.oprema === eq)
-    );
-    if (nextList[0]) {
-      setSelectedExerciseId(nextList[0].id);
-    }
+  const handleShuffleOfferExercises = () => {
+    const offer =
+      WORKOUT_OFFERS.find((o) => o.id === selectedOfferId) || WORKOUT_OFFERS[0];
+    setCurrentOfferExercises(pickRandomOfferExercises(offer, 4));
   };
 
-  const estimatedExerciseKcal =
-    workoutType === 'Snaga'
-      ? calculateExerciseCalories({
-          met: activeExercise.met,
-          userWeightKg: profile.tezinaKg,
-          workingWeightKg: activeExercise.koristiTezinu ? workingWeightKg : 0,
-          sets,
-          reps,
-        })
-      : Math.max(
-          1,
-          Math.round(
-            ((5.5 * 3.5 * (Number(profile.tezinaKg) || 65)) / 200) *
-              (Number(cardioMinutes) || 1)
-          )
-        );
+  const togglePickedExercise = (exId) => {
+    setPickedExerciseIds((prev) =>
+      prev.includes(exId) ? prev.filter((id) => id !== exId) : [...prev, exId]
+    );
+  };
 
-  const handleLogWorkout = async (e) => {
-    e.preventDefault();
-    const targetIso = workoutDate || todayIso;
+  const handleRefreshRandomHiit = () => {
+    setHiitExercises(pickRandomHiitExercises());
+  };
 
-    const entry =
-      workoutType === 'Snaga'
-        ? {
-            id: `local-${Date.now()}`,
-            isoDate: targetIso,
-            datum: formatReadableDate(targetIso),
-            tip: 'Snaga',
-            grupa: activeExercise.grupa,
-            naziv: activeExercise.naziv,
-            oprema: activeExercise.oprema,
-            serije: Number(sets) || 1,
-            ponavljanja: Number(reps) || 1,
-            kilazaKg: activeExercise.koristiTezinu
-              ? Number(workingWeightKg) || 0
-              : 0,
-            kcal: estimatedExerciseKcal,
-            status: 'completed',
-          }
-        : {
-            id: `local-${Date.now()}`,
-            isoDate: targetIso,
-            datum: formatReadableDate(targetIso),
-            tip: 'Kardio',
-            grupa: 'Kardio',
-            naziv: cardioType,
-            oprema: 'Sprava / Aktivnost',
-            trajanjeMin: Number(cardioMinutes) || 1,
-            kcal: estimatedExerciseKcal,
-            status: 'completed',
-          };
-
-    const nextWorkouts = [entry, ...loggedWorkouts];
-    setLoggedWorkouts(nextWorkouts);
-    setSelectedDate(targetIso);
-    const [y, m] = targetIso.split('-').map(Number);
-    if (y && m) {
-      setCalendarMonth({ year: y, month: m - 1 });
+  const buildWorkoutPayloadFromSelection = (targetIso) => {
+    if (builderMode === 'hiit') {
+      const list =
+        hiitExercises.length >= 8 ? hiitExercises : pickRandomHiitExercises();
+      return {
+        isoDate: targetIso,
+        datum: formatReadableDate(targetIso),
+        tip: 'HIIT',
+        grupa: 'Kardio',
+        naziv: `HIIT trening (${list.length} vježbi)`,
+        oprema: 'Intervalni trening',
+        trajanjeMin: 30,
+        kcal: Number(assignKcal) || 280,
+        status: 'assigned',
+        vjezbe: list,
+      };
     }
 
-    const userKey = inspectedClientKey || getUserKey(email, authUser);
-    if (userKey && userKey !== 'default_user') {
-      const existing = readLocalClientBundle(userKey);
-      writeLocalClientBundle(userKey, {
-        profile,
-        trainerCode: existing?.trainerCode || clientTrainerCode,
-        loggedWorkouts: nextWorkouts,
-      });
+    if (builderMode === 'rucno') {
+      const selectedObjects = EXERCISES_DB.filter((ex) =>
+        pickedExerciseIds.includes(ex.id)
+      );
+      const hasCardio = selectedObjects.some((ex) => ex.grupa === 'Kardio');
+      const labels = selectedObjects.map(
+        (ex) => `${ex.naziv} (${ex.grupa} • ${ex.oprema})`
+      );
+      return {
+        isoDate: targetIso,
+        datum: formatReadableDate(targetIso),
+        tip: hasCardio && selectedObjects.length === 1 ? 'Kardio' : 'Snaga',
+        grupa: selectedObjects[0]?.grupa || 'Snaga',
+        naziv: (customTitle || 'Trening po izboru trenera').trim(),
+        oprema: selectedObjects[0]?.oprema || 'Po izboru',
+        serije: 3,
+        ponavljanja: 12,
+        kilazaKg: 0,
+        kcal: Number(assignKcal) || Math.max(120, labels.length * 45),
+        status: 'assigned',
+        vjezbe: labels,
+      };
     }
 
-    try {
-      const saved = await createCloudWorkout(userKey, entry);
-      if (saved?.id) {
-        setLoggedWorkouts((prev) =>
-          prev.map((w) => (w.id === entry.id ? { ...w, id: saved.id } : w))
-        );
-      }
-    } catch {
-      // Ostaje sačuvano lokalno ako backend nije dostupan
-    }
+    const offer =
+      WORKOUT_OFFERS.find((o) => o.id === selectedOfferId) || WORKOUT_OFFERS[0];
+    const chosenList =
+      currentOfferExercises.length > 0
+        ? currentOfferExercises
+        : pickRandomOfferExercises(offer, 4);
+
+    return offer.tip === 'Kardio'
+      ? {
+          isoDate: targetIso,
+          datum: formatReadableDate(targetIso),
+          tip: 'Kardio',
+          grupa: 'Kardio',
+          naziv: offer.naziv,
+          oprema: offer.oprema,
+          trajanjeMin: offer.trajanjeMin || 30,
+          kcal: Number(assignKcal) || offer.kcal || 220,
+          status: 'assigned',
+          vjezbe: chosenList,
+        }
+      : {
+          isoDate: targetIso,
+          datum: formatReadableDate(targetIso),
+          tip: 'Snaga',
+          grupa: offer.grupa,
+          naziv: offer.naziv,
+          oprema: offer.oprema,
+          serije: offer.serije || 4,
+          ponavljanja: offer.ponavljanja || 12,
+          kilazaKg: offer.kilazaKg || 0,
+          kcal: Number(assignKcal) || offer.kcal || 200,
+          status: 'assigned',
+          vjezbe: chosenList,
+        };
   };
 
   const handleAssignWorkout = async (e) => {
     e.preventDefault();
-    const targetClient = assignClientKey || inspectedClientKey;
-    const cleanTitle = assignTitle.trim();
+    const targetClient = (assignClientKey || inspectedClientKey || '')
+      .trim()
+      .toLowerCase();
     const targetIso = assignDate || todayIso;
 
     if (!targetClient) {
       setAuthMessage('Izaberi klijenta kojem zadaješ trening.');
       return;
     }
-    if (!cleanTitle) {
-      setAuthMessage('Unesi naziv treninga ili vježbe.');
+
+    if (builderMode === 'rucno' && pickedExerciseIds.length === 0) {
+      setAuthMessage('Izaberi barem jednu vježbu sa liste za klijenta.');
       return;
     }
 
-    const workoutPayload =
-      assignType === 'Snaga'
-        ? {
-            isoDate: targetIso,
-            datum: formatReadableDate(targetIso),
-            tip: 'Snaga',
-            grupa: assignGroup,
-            naziv: cleanTitle,
-            oprema: assignEquipment,
-            serije: Number(assignSets) || 3,
-            ponavljanja: Number(assignReps) || 12,
-            kilazaKg: Number(assignWeightKg) || 0,
-            kcal: Number(assignKcal) || 0,
-          }
-        : {
-            isoDate: targetIso,
-            datum: formatReadableDate(targetIso),
-            tip: 'Kardio',
-            grupa: 'Kardio',
-            naziv: cleanTitle,
-            oprema: assignEquipment || 'Sprava / Aktivnost',
-            trajanjeMin: Number(assignMinutes) || 20,
-            kcal: Number(assignKcal) || 0,
-          };
+    const payload = buildWorkoutPayloadFromSelection(targetIso);
+    const localId = `assigned-${Date.now()}`;
+    const localRecord = {
+      ...payload,
+      id: localId,
+      status: 'assigned',
+    };
 
     setAssigningWorkout(true);
+    appendWorkoutToLocalClient(targetClient, localRecord);
+    if (inspectedClientKey === targetClient) {
+      setLoggedWorkouts((prev) => [localRecord, ...prev]);
+      setSelectedDate(targetIso);
+    }
+
     try {
-      const created = await assignWorkoutToClient(targetClient, workoutPayload, adminToken);
-      setAssignTitle('');
-      setAuthMessage(`Trening „${created.naziv}“ je zadat klijentu ${targetClient}.`);
+      const created = await assignWorkoutToClient(
+        targetClient,
+        payload,
+        adminToken
+      );
+      const finalRecord = {
+        ...localRecord,
+        ...(created || {}),
+        id: created?.id || localId,
+        status: 'assigned',
+        vjezbe:
+          Array.isArray(created?.vjezbe) && created.vjezbe.length > 0
+            ? created.vjezbe
+            : payload.vjezbe,
+      };
 
+      appendWorkoutToLocalClient(targetClient, finalRecord);
       if (inspectedClientKey === targetClient) {
-        setLoggedWorkouts((prev) => [created, ...prev]);
-        setSelectedDate(targetIso);
+        setLoggedWorkouts((prev) =>
+          prev.map((w) => (w.id === localId ? finalRecord : w))
+        );
       }
 
-      const existingLocal = readLocalClientBundle(targetClient);
-      if (existingLocal) {
-        writeLocalClientBundle(targetClient, {
-          ...existingLocal,
-          loggedWorkouts: [created, ...(existingLocal.loggedWorkouts || [])],
-        });
+      if (builderMode === 'hiit') {
+        setHiitExercises(pickRandomHiitExercises());
+      } else if (builderMode === 'gotov') {
+        const offer =
+          WORKOUT_OFFERS.find((o) => o.id === selectedOfferId) ||
+          WORKOUT_OFFERS[0];
+        setCurrentOfferExercises(pickRandomOfferExercises(offer, 4));
       }
-    } catch (err) {
-      setAuthMessage(err.message || 'Greška pri zadavanju treninga.');
+
+      setAuthMessage(
+        `Trening „${finalRecord.naziv}“ je zadat klijentu ${targetClient} i ostaje sačuvan kao Zadano dok ga klijent ne označi kao urađeno.`
+      );
+    } catch {
+      setAuthMessage(
+        `Trening „${localRecord.naziv}“ je sačuvan za klijenta ${targetClient} (status: Zadano — čeka potvrdu klijenta).`
+      );
     } finally {
       setAssigningWorkout(false);
     }
   };
 
+  const handleClientAddWorkout = async (e) => {
+    e.preventDefault();
+    const targetIso = workoutDate || todayIso;
+    if (builderMode === 'rucno' && pickedExerciseIds.length === 0) {
+      setAuthMessage('Izaberi barem jednu vježbu.');
+      return;
+    }
+
+    const payload = buildWorkoutPayloadFromSelection(targetIso);
+    const entry = {
+      ...payload,
+      id: `local-${Date.now()}`,
+      status: 'assigned',
+    };
+
+    const userKey = inspectedClientKey || getUserKey(email, authUser);
+    const nextWorkouts = [entry, ...loggedWorkouts];
+    setLoggedWorkouts(nextWorkouts);
+    setSelectedDate(targetIso);
+    if (userKey) {
+      appendWorkoutToLocalClient(userKey, entry);
+    }
+
+    try {
+      const saved = await createCloudWorkout(userKey, entry);
+      if (saved?.id) {
+        const updated = nextWorkouts.map((w) =>
+          w.id === entry.id ? { ...w, id: saved.id, status: 'assigned' } : w
+        );
+        setLoggedWorkouts(updated);
+        if (userKey) {
+          appendWorkoutToLocalClient(userKey, {
+            ...entry,
+            id: saved.id,
+            status: 'assigned',
+          });
+        }
+      }
+    } catch {
+      // ostaje lokalno sačuvano
+    }
+
+    if (builderMode === 'hiit') {
+      setHiitExercises(pickRandomHiitExercises());
+    } else if (builderMode === 'gotov') {
+      const offer =
+        WORKOUT_OFFERS.find((o) => o.id === selectedOfferId) ||
+        WORKOUT_OFFERS[0];
+      setCurrentOfferExercises(pickRandomOfferExercises(offer, 4));
+    }
+
+    setAuthMessage(
+      `Dodan trening „${entry.naziv}“ — označi ga kao urađeno kad ga završiš.`
+    );
+    setActiveTab('danas');
+  };
+
   const handleCompleteWorkout = async (workoutId) => {
     if (!workoutId) return;
     setCompletingWorkoutId(workoutId);
+
+    const nextWorkouts = loggedWorkouts.map((item) =>
+      item.id === workoutId
+        ? { ...item, status: 'completed', completedAt: new Date().toISOString() }
+        : item
+    );
+    setLoggedWorkouts(nextWorkouts);
+
+    if (activeUserKey && activeUserKey !== 'default_user') {
+      const existingLocal = readLocalClientBundle(activeUserKey);
+      writeLocalClientBundle(activeUserKey, {
+        profile,
+        trainerCode: existingLocal?.trainerCode || clientTrainerCode,
+        loggedWorkouts: nextWorkouts,
+      });
+    }
+
     try {
       await markWorkoutCompleted(workoutId);
-      const nextWorkouts = loggedWorkouts.map((item) =>
-        item.id === workoutId
-          ? { ...item, status: 'completed', completedAt: new Date().toISOString() }
-          : item
-      );
-      setLoggedWorkouts(nextWorkouts);
-
-      if (activeUserKey && activeUserKey !== 'default_user') {
-        const existingLocal = readLocalClientBundle(activeUserKey);
-        writeLocalClientBundle(activeUserKey, {
-          profile,
-          trainerCode: existingLocal?.trainerCode || clientTrainerCode,
-          loggedWorkouts: nextWorkouts,
-        });
-      }
-    } catch (err) {
-      setAuthMessage(err.message || 'Greška pri označavanju treninga.');
+    } catch {
+      // ostaje označeno kao urađeno
     } finally {
       setCompletingWorkoutId('');
     }
   };
 
   const handleDeleteWorkout = async (id) => {
-    setLoggedWorkouts((prev) => prev.filter((item) => item.id !== id));
+    const filtered = loggedWorkouts.filter((item) => item.id !== id);
+    setLoggedWorkouts(filtered);
+    if (activeUserKey && activeUserKey !== 'default_user') {
+      const existingLocal = readLocalClientBundle(activeUserKey);
+      writeLocalClientBundle(activeUserKey, {
+        profile,
+        trainerCode: existingLocal?.trainerCode || clientTrainerCode,
+        loggedWorkouts: filtered,
+      });
+    }
     try {
       await deleteCloudWorkout(id);
     } catch {
@@ -1073,6 +1410,7 @@ export default function App() {
   const handleSelectCalendarDay = (iso) => {
     setSelectedDate(iso);
     setWorkoutDate(iso);
+    setNoteDateInput(iso);
   };
 
   const handleChangeMonth = (delta) => {
@@ -1090,17 +1428,20 @@ export default function App() {
     return acc;
   }, {});
 
+  const todayWorkouts = workoutsByDate[todayIso] || [];
+  const assignedPendingWorkouts = visibleWorkouts.filter(
+    (w) => w.status !== 'completed'
+  );
   const selectedDayWorkouts = workoutsByDate[selectedDate] || [];
+  const selectedDayNote = coachNotesByDate[selectedDate] || '';
   const selectedDayKcal = selectedDayWorkouts.reduce(
     (sum, item) => sum + (Number(item.kcal) || 0),
     0
   );
-
   const totalBurnedKcal = visibleWorkouts.reduce(
     (sum, item) => sum + (Number(item.kcal) || 0),
     0
   );
-
   const activeDaysCount = Object.keys(workoutsByDate).length;
   const maxLiftKg = visibleWorkouts.reduce(
     (max, item) => Math.max(max, Number(item.kilazaKg) || 0),
@@ -1143,9 +1484,272 @@ export default function App() {
     });
   const currentDayPlan = weeklyMeals[selectedDayIndex] || weeklyMeals[0];
 
-  // =====================================================================
-  // 1. POČETNI EKRAN (SAMO PRIJAVA — DOK SE KORISNIK NE PRIJAVI)
-  // =====================================================================
+  // Grupisanje vježbi za ručno čekiranje: Snaga (podijeljeno po grupama: Noge, Leđa, Prsa, Core...) i Kardio
+  const strengthExercises = EXERCISES_DB.filter((ex) => ex.grupa !== 'Kardio');
+  const cardioExercises = EXERCISES_DB.filter((ex) => ex.grupa === 'Kardio');
+  const strengthGroupsMap = strengthExercises.reduce((acc, ex) => {
+    const g = ex.grupa || 'Ostalo';
+    if (!acc[g]) acc[g] = [];
+    acc[g].push(ex);
+    return acc;
+  }, {});
+
+  const renderExerciseCheckboxList = (list) => (
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',
+        gap: '8px',
+        marginTop: '8px',
+      }}
+    >
+      {list.map((ex) => {
+        const checked = pickedExerciseIds.includes(ex.id);
+        return (
+          <label
+            key={ex.id}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '8px 10px',
+              borderRadius: '10px',
+              background: checked ? '#112722' : '#0b101b',
+              border: checked ? '1px solid #10b981' : '1px solid #22304a',
+              cursor: 'pointer',
+              fontSize: '0.86rem',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={() => togglePickedExercise(ex.id)}
+            />
+            <span>{ex.naziv}</span>
+          </label>
+        );
+      })}
+    </div>
+  );
+
+  const renderBuilderControls = () => {
+    if (builderMode === 'hiit') {
+      return (
+        <div className="exercise-info-box mt-12">
+          <div className="row-between">
+            <div>
+              <strong>
+                Nasumični HIIT trening ({hiitExercises.length} vježbi)
+              </strong>
+              <p className="muted small mt-8">
+                Svaki put kad klikneš „Novi nasumični HIIT“, izvlači se 8–10
+                drugih vježbi.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={handleRefreshRandomHiit}
+            >
+              ↻ Novi nasumični HIIT
+            </button>
+          </div>
+
+          <ul
+            className="small mt-12"
+            style={{ paddingLeft: '18px', marginBottom: 0, color: '#e2e8f0' }}
+          >
+            {hiitExercises.map((vj, idx) => (
+              <li key={`${vj}-${idx}`}>
+                {idx + 1}. {vj}
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    }
+
+    if (builderMode === 'rucno') {
+      return (
+        <div className="exercise-info-box mt-12">
+          <label>
+            Naziv treninga za klijenta
+            <input
+              type="text"
+              placeholder="npr. Fokus noge i leđa"
+              value={customTitle}
+              onChange={(e) => setCustomTitle(e.target.value)}
+            />
+          </label>
+
+          <p className="muted small mt-12">
+            Odabrano vježbi: <strong>{pickedExerciseIds.length}</strong> —
+            kategorisano po tipu i mišićnoj grupi:
+          </p>
+
+          <div className="mt-16">
+            <h3>1. Snaga</h3>
+            {Object.entries(strengthGroupsMap).map(([groupName, groupItems]) => (
+              <div key={groupName} className="mt-12">
+                <strong className="small" style={{ color: '#34d399' }}>
+                  {groupName}
+                </strong>
+                {renderExerciseCheckboxList(groupItems)}
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-16">
+            <h3>2. Kardio</h3>
+            {cardioExercises.length > 0 ? (
+              renderExerciseCheckboxList(cardioExercises)
+            ) : (
+              <div className="mt-8">
+                {renderExerciseCheckboxList([
+                  {
+                    id: 'cardio-trcanje-3200',
+                    naziv: 'Trčanje / izdržljivost (intervali ili tempo)',
+                  },
+                  {
+                    id: 'cardio-orbitek',
+                    naziv: 'Eliptični trenažer / sprava za kardio',
+                  },
+                  {
+                    id: 'cardio-vijaca',
+                    naziv: 'Preskakanje vijače / brzi rad nogama',
+                  },
+                ])}
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    const chosen = WORKOUT_OFFERS.find((o) => o.id === selectedOfferId);
+    return (
+      <div className="mt-12">
+        <label>
+          Gotov trening (padajući meni)
+          <select
+            value={selectedOfferId}
+            onChange={(e) => handleSelectOffer(e.target.value)}
+          >
+            <option value="">-- Izaberi gotov trening --</option>
+            {WORKOUT_OFFERS.map((offer) => (
+              <option key={offer.id} value={offer.id}>
+                {offer.naziv} (~{offer.kcal} kcal)
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {chosen && (
+          <div className="exercise-info-box mt-12">
+            <div className="row-between">
+              <div>
+                <strong>{chosen.naziv}</strong>
+                <p className="muted small mt-8">{chosen.opis}</p>
+              </div>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={handleShuffleOfferExercises}
+              >
+                ↻ Druge vježbe
+              </button>
+            </div>
+            <ul
+              className="small mt-8"
+              style={{ paddingLeft: '18px', marginBottom: 0, color: '#e2e8f0' }}
+            >
+              {currentOfferExercises.map((vj) => (
+                <li key={vj}>{vj}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderWorkoutRow = (item) => {
+    const isCompleted = item.status === 'completed';
+    const offerFallback = WORKOUT_OFFERS.find((o) => o.naziv === item.naziv);
+    const exercisesList =
+      Array.isArray(item.vjezbe) && item.vjezbe.length > 0
+        ? item.vjezbe
+        : offerFallback?.bazenVjezbi?.slice(0, 4) || [];
+
+    return (
+      <div key={item.id} className="log-item">
+        <div className="log-meta">
+          <strong>{item.naziv}</strong>{' '}
+          <span className={isCompleted ? 'badge done' : 'badge'}>
+            {isCompleted ? 'Urađeno' : 'Zadano (nije još urađeno)'}
+          </span>
+          <div className="muted small">
+            {item.datum ? `${item.datum} • ` : ''}
+            {item.grupa} • {item.oprema}
+            {item.tip === 'Snaga'
+              ? ` • ${item.serije}x${item.ponavljanja}`
+              : ` • ${item.trajanjeMin || 30} min`}
+          </div>
+          {exercisesList.length > 0 && (
+            <div className="mt-8">
+              <strong className="muted small">Vježbe u treningu:</strong>
+              <ul
+                className="small mt-8"
+                style={{ paddingLeft: '18px', marginBottom: 0 }}
+              >
+                {exercisesList.map((vj, i) => (
+                  <li key={`${vj}-${i}`} style={{ marginBottom: '4px' }}>
+                    <span>{vj}</span>{' '}
+                    <a
+                      href={makeYtSearchUrl(vj)}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{
+                        color: '#34d399',
+                        marginLeft: '6px',
+                        textDecoration: 'underline',
+                        fontSize: '0.82rem',
+                      }}
+                    >
+                      YouTube forma
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+        <div className="log-right">
+          <span className="kcal-tag">{item.kcal || 0} kcal</span>
+          {role !== 'admin' && !isCompleted && (
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={completingWorkoutId === item.id}
+              onClick={() => handleCompleteWorkout(item.id)}
+            >
+              {completingWorkoutId === item.id
+                ? 'Čuvanje...'
+                : 'Označi kao urađeno'}
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn-danger"
+            onClick={() => handleDeleteWorkout(item.id)}
+          >
+            Obriši
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   if (!authUser) {
     return (
       <div className="page">
@@ -1166,12 +1770,12 @@ export default function App() {
           {installHint && <p className="install-hint">{installHint}</p>}
         </header>
 
-        <section className="card auth-card">
-          <h2>Dobrodošli — odaberi ulogu za nastavak</h2>
+        <section className="card">
+          <h2>Dobrodošli — odaberi ulogu</h2>
           <p className="muted small mt-8">
             {selectedRoleChoice === 'trainer'
-              ? 'Prijava za trenera: unesi svoju e-mail adresu i šifru.'
-              : 'Prijava za klijenta: unesi svoju e-mail adresu (kod trenera unosiš nakon prijave u postavkama).'}
+              ? 'Prijava za trenera: unesi e-mail i šifru.'
+              : 'Prijava za klijenta: unesi svoju e-mail adresu.'}
           </p>
 
           <div className="pill-group mt-16">
@@ -1246,9 +1850,6 @@ export default function App() {
     );
   }
 
-  // =====================================================================
-  // 2. GLAVNI PRIKAZ NAKON PRIJAVE (ODVOJEN MENI ZA TRENERA I KLIJENTA)
-  // =====================================================================
   return (
     <div className="page">
       <header className="top-header">
@@ -1265,9 +1866,12 @@ export default function App() {
               <button
                 type="button"
                 className="btn-secondary"
-                onClick={() => setInspectedClientKey('')}
+                onClick={() => {
+                  setInspectedClientKey('');
+                  setActiveTab('klijenti');
+                }}
               >
-                Zatvori pregled klijenta
+                Nazad na klijente
               </button>
             )}
             <button
@@ -1298,7 +1902,6 @@ export default function App() {
         )}
       </header>
 
-      {/* NAVIGACIJA PO ULOZI */}
       {role === 'admin' ? (
         <nav className="tabs">
           <button
@@ -1310,84 +1913,117 @@ export default function App() {
           </button>
           <button
             type="button"
-            className={activeTab === 'jelovnik' ? 'tab active' : 'tab'}
-            onClick={() => setActiveTab('jelovnik')}
+            className={activeTab === 'zadaj' ? 'tab active' : 'tab'}
+            onClick={() => setActiveTab('zadaj')}
           >
-            7-dnevni jelovnik
+            Zadaj trening
+          </button>
+          <button
+            type="button"
+            className={activeTab === 'poruke' ? 'tab active' : 'tab'}
+            onClick={() => setActiveTab('poruke')}
+          >
+            Poruke za dan
           </button>
           {inspectedClientKey && (
             <button
               type="button"
-              className={activeTab === 'trening' ? 'tab active' : 'tab'}
-              onClick={() => setActiveTab('trening')}
+              className={activeTab === 'kalendar' ? 'tab active' : 'tab'}
+              onClick={() => setActiveTab('kalendar')}
             >
-              Treninzi klijenta ({inspectedClientKey})
+              Kalendar klijenta
             </button>
           )}
+          <button
+            type="button"
+            className={activeTab === 'jelovnik' ? 'tab active' : 'tab'}
+            onClick={() => setActiveTab('jelovnik')}
+          >
+            Jelovnik
+          </button>
           <button
             type="button"
             className={activeTab === 'postavke' ? 'tab active' : 'tab'}
             onClick={() => setActiveTab('postavke')}
           >
-            Postavke trenera
+            Postavke
           </button>
         </nav>
       ) : (
         <nav className="tabs">
           <button
             type="button"
-            className={activeTab === 'trening' ? 'tab active' : 'tab'}
-            onClick={() => setActiveTab('trening')}
+            className={activeTab === 'danas' ? 'tab active' : 'tab'}
+            onClick={() => setActiveTab('danas')}
           >
-            Moji treninzi
+            Danas ({assignedPendingWorkouts.length})
+          </button>
+          <button
+            type="button"
+            className={activeTab === 'treninzi' ? 'tab active' : 'tab'}
+            onClick={() => setActiveTab('treninzi')}
+          >
+            Treninzi
+          </button>
+          <button
+            type="button"
+            className={activeTab === 'kalendar' ? 'tab active' : 'tab'}
+            onClick={() => setActiveTab('kalendar')}
+          >
+            Kalendar
           </button>
           <button
             type="button"
             className={activeTab === 'napredak' ? 'tab active' : 'tab'}
             onClick={() => setActiveTab('napredak')}
           >
-            Moj napredak
+            Napredak
           </button>
           <button
             type="button"
             className={activeTab === 'jelovnik' ? 'tab active' : 'tab'}
             onClick={() => setActiveTab('jelovnik')}
           >
-            Jelovnik i vodiči
+            Jelovnik
           </button>
           <button
             type="button"
-            className={activeTab === 'postavke' ? 'tab active' : 'tab'}
-            onClick={() => setActiveTab('postavke')}
+            className={activeTab === 'profil' ? 'tab active' : 'tab'}
+            onClick={() => setActiveTab('profil')}
           >
-            Profil i postavke
+            Profil
           </button>
         </nav>
       )}
 
       {authMessage && <p className="auth-status mb-16">{authMessage}</p>}
 
-      {/* TRENER: KLIJENTI I ZADAVANJE TRENINGA */}
       {role === 'admin' && activeTab === 'klijenti' && (
         <section className="card">
           <div className="row-between">
             <div>
               <h2>Moji klijenti ({clientsList.length})</h2>
-              <p className="muted small">
-                Klijenti se povezuju unosom tvog koda trenera:{' '}
+              <p className="muted small mt-8">
+                Kod trenera:{' '}
                 <strong className="badge">{adminTrainerCode || '...'}</strong>
               </p>
             </div>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => setActiveTab('zadaj')}
+            >
+              + Zadaj trening
+            </button>
           </div>
 
           {clientsList.length === 0 ? (
-            <p className="muted small mt-12">
-              Još nema klijenata povezanih na tvoj kod trenera. Podijeli im kod{' '}
-              <strong>{adminTrainerCode}</strong> da se povežu iz svojih
-              postavki.
+            <p className="muted small mt-16">
+              Još nema klijenata povezanih na kod{' '}
+              <strong>{adminTrainerCode}</strong>.
             </p>
           ) : (
-            <div className="log-list mt-12">
+            <div className="log-list mt-16">
               {clientsList.map((client) => (
                 <div key={client.userKey} className="log-item">
                   <div className="log-meta">
@@ -1401,6 +2037,16 @@ export default function App() {
                   <div className="log-right">
                     <button
                       type="button"
+                      className="btn-secondary"
+                      onClick={() => {
+                        setAssignClientKey(client.userKey);
+                        setActiveTab('zadaj');
+                      }}
+                    >
+                      Zadaj trening
+                    </button>
+                    <button
+                      type="button"
                       className={
                         inspectedClientKey === client.userKey
                           ? 'btn-primary'
@@ -1408,11 +2054,10 @@ export default function App() {
                       }
                       onClick={() => {
                         setInspectedClientKey(client.userKey);
-                        setAssignClientKey(client.userKey);
-                        setActiveTab('trening');
+                        setActiveTab('kalendar');
                       }}
                     >
-                      Otvori treninge
+                      Kalendar
                     </button>
                     <button
                       type="button"
@@ -1426,10 +2071,46 @@ export default function App() {
               ))}
             </div>
           )}
+        </section>
+      )}
+
+      {role === 'admin' && activeTab === 'zadaj' && (
+        <section className="card">
+          <h2>Zadaj trening klijentu</h2>
+          <p className="muted small mt-8">
+            Izaberi gotov trening, ručno čekiraj vježbe (Snaga / Kardio) ili
+            generiši nasumični HIIT (8–10 vježbi).
+          </p>
+
+          <div className="pill-group mt-16">
+            <button
+              type="button"
+              className={builderMode === 'gotov' ? 'pill active' : 'pill'}
+              onClick={() => setBuilderMode('gotov')}
+            >
+              Gotov trening
+            </button>
+            <button
+              type="button"
+              className={builderMode === 'rucno' ? 'pill active' : 'pill'}
+              onClick={() => setBuilderMode('rucno')}
+            >
+              Odaberi vježbe ručno
+            </button>
+            <button
+              type="button"
+              className={builderMode === 'hiit' ? 'pill active' : 'pill'}
+              onClick={() => {
+                setBuilderMode('hiit');
+                setHiitExercises(pickRandomHiitExercises());
+              }}
+            >
+              HIIT (8–10 random vježbi)
+            </button>
+          </div>
 
           <form className="mt-16" onSubmit={handleAssignWorkout}>
-            <h3>Zadaj trening klijentu</h3>
-            <div className="grid-inputs mt-12">
+            <div className="grid-inputs">
               <label>
                 Klijent
                 <select
@@ -1446,16 +2127,6 @@ export default function App() {
               </label>
 
               <label>
-                Naziv treninga / vježbe
-                <input
-                  type="text"
-                  placeholder="npr. Čučanj + Rumunsko mrtvo dizanje"
-                  value={assignTitle}
-                  onChange={(e) => setAssignTitle(e.target.value)}
-                />
-              </label>
-
-              <label>
                 Datum
                 <input
                   type="date"
@@ -1463,85 +2134,6 @@ export default function App() {
                   onChange={(e) => setAssignDate(e.target.value)}
                 />
               </label>
-
-              <label>
-                Tip treninga
-                <select
-                  value={assignType}
-                  onChange={(e) => setAssignType(e.target.value)}
-                >
-                  <option value="Snaga">Snaga</option>
-                  <option value="Kardio">Kardio</option>
-                </select>
-              </label>
-
-              {assignType === 'Snaga' ? (
-                <>
-                  <label>
-                    Mišićna grupa
-                    <select
-                      value={assignGroup}
-                      onChange={(e) => setAssignGroup(e.target.value)}
-                    >
-                      {MUSCLE_GROUPS.map((g) => (
-                        <option key={g} value={g}>
-                          {g}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Oprema
-                    <input
-                      type="text"
-                      value={assignEquipment}
-                      onChange={(e) => setAssignEquipment(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Serije
-                    <input
-                      type="number"
-                      min="1"
-                      max="20"
-                      value={assignSets}
-                      onChange={(e) => setAssignSets(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Ponavljanja
-                    <input
-                      type="number"
-                      min="1"
-                      max="100"
-                      value={assignReps}
-                      onChange={(e) => setAssignReps(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Težina (kg)
-                    <input
-                      type="number"
-                      min="0"
-                      max="500"
-                      step="0.5"
-                      value={assignWeightKg}
-                      onChange={(e) => setAssignWeightKg(e.target.value)}
-                    />
-                  </label>
-                </>
-              ) : (
-                <label>
-                  Trajanje (min)
-                  <input
-                    type="number"
-                    min="1"
-                    max="300"
-                    value={assignMinutes}
-                    onChange={(e) => setAssignMinutes(e.target.value)}
-                  />
-                </label>
-              )}
 
               <label>
                 Okvirno kcal
@@ -1555,9 +2147,11 @@ export default function App() {
               </label>
             </div>
 
+            {renderBuilderControls()}
+
             <button
               type="submit"
-              className="btn-primary mt-12"
+              className="btn-primary mt-16"
               disabled={assigningWorkout || clientsList.length === 0}
             >
               {assigningWorkout ? 'Zadavanje...' : '+ Zadaj trening klijentu'}
@@ -1566,14 +2160,85 @@ export default function App() {
         </section>
       )}
 
-      {/* TRENER: POSTAVKE (KOD, BREND, PROMJENA ŠIFRE) */}
+      {role === 'admin' && activeTab === 'poruke' && (
+        <section className="card">
+          <h2>Poruka trenera za određeni dan</h2>
+          <p className="muted small mt-8">
+            Ostavi napomenu ili naglasak za vježbe na izabrani datum — klijent
+            će je vidjeti na taj dan.
+          </p>
+
+          <form className="mt-16" onSubmit={handleSaveCoachNote}>
+            <div className="grid-inputs">
+              <label>
+                Klijent
+                <select
+                  value={assignClientKey}
+                  onChange={(e) => setAssignClientKey(e.target.value)}
+                >
+                  <option value="">-- Izaberi klijenta --</option>
+                  {clientsList.map((c) => (
+                    <option key={c.userKey} value={c.userKey}>
+                      {c.userKey}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                Datum
+                <input
+                  type="date"
+                  value={noteDateInput}
+                  onChange={(e) => setNoteDateInput(e.target.value)}
+                />
+              </label>
+            </div>
+
+            <label className="mt-12">
+              Poruka / naglasak za vježbe na taj dan
+              <input
+                type="text"
+                placeholder="npr. Fokus na kontrolisan spust i pauzu u donjoj tački"
+                value={noteTextInput}
+                onChange={(e) => setNoteTextInput(e.target.value)}
+              />
+            </label>
+
+            <button
+              type="submit"
+              className="btn-primary mt-16"
+              disabled={savingNote || !noteTargetClientKey}
+            >
+              {savingNote ? 'Čuvanje...' : 'Sačuvaj poruku za dan'}
+            </button>
+          </form>
+
+          {Object.keys(coachNotesByDate).length > 0 && (
+            <div className="log-list mt-16">
+              <h3>Sačuvane poruke za klijenta</h3>
+              {Object.entries(coachNotesByDate)
+                .sort((a, b) => b[0].localeCompare(a[0]))
+                .map(([iso, msg]) => (
+                  <div key={iso} className="log-item">
+                    <div className="log-meta">
+                      <strong>{formatReadableDate(iso)}</strong>
+                      <div className="muted small">{msg}</div>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {role === 'admin' && activeTab === 'postavke' && (
         <section className="card">
           <h2>Postavke trenera</h2>
 
-          <div className="row-between mt-12">
+          <div className="row-between mt-16">
             <div>
-              <strong>Jedinstveni kod trenera:</strong>{' '}
+              <strong>Kod trenera:</strong>{' '}
               <span className="badge">{adminTrainerCode || 'Učitavanje...'}</span>
             </div>
             <button
@@ -1588,7 +2253,7 @@ export default function App() {
 
           <form className="auth-form mt-16" onSubmit={handleSaveBrandName}>
             <label>
-              Naziv brenda / teretane (ostavi prazno za PeakCoach)
+              Naziv brenda (ostavi prazno za PeakCoach)
               <input
                 type="text"
                 placeholder="npr. Forma Gym"
@@ -1635,18 +2300,123 @@ export default function App() {
         </section>
       )}
 
-      {/* KLIJENT: MOJ NAPREDAK + GRAFIK */}
-      {role !== 'admin' && activeTab === 'napredak' && (
-        <section className="card">
-          <div className="row-between">
-            <div>
-              <h2>Moj napredak</h2>
-              <p className="muted small">
-                Pregled potrošenih kalorija po danima i rekorda po vježbama.
-              </p>
+      {role !== 'admin' && activeTab === 'danas' && (
+        <>
+          {coachNotesByDate[todayIso] && (
+            <section className="card">
+              <h3>Poruka trenera za danas ({formatReadableDate(todayIso)})</h3>
+              <p className="auth-status mt-8">{coachNotesByDate[todayIso]}</p>
+            </section>
+          )}
+
+          <section className="card">
+            <div className="row-between">
+              <div>
+                <h2>Zadano za potvrdu ({assignedPendingWorkouts.length})</h2>
+                <p className="muted small mt-8">
+                  Klikni „Označi kao urađeno“ tek kad završiš trening.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setActiveTab('treninzi')}
+              >
+                + Treninzi
+              </button>
             </div>
+
+            {assignedPendingWorkouts.length === 0 ? (
+              <p className="muted small mt-16">
+                Trenutno nema neoznačenih treninga.
+              </p>
+            ) : (
+              <div className="log-list mt-16">
+                {assignedPendingWorkouts.map(renderWorkoutRow)}
+              </div>
+            )}
+          </section>
+
+          <section className="card">
+            <div className="row-between">
+              <h2>Današnji treninzi ({formatReadableDate(todayIso)})</h2>
+            </div>
+
+            {todayWorkouts.length === 0 ? (
+              <p className="muted small mt-16">
+                Za danas još nema upisanih treninga.
+              </p>
+            ) : (
+              <div className="log-list mt-16">
+                {todayWorkouts.map(renderWorkoutRow)}
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
+      {role !== 'admin' && activeTab === 'treninzi' && (
+        <section className="card">
+          <h2>Treninzi</h2>
+          <p className="muted small mt-8">
+            Izaberi gotov trening, čekiraj vježbe po kategorijama ili generiši
+            nasumični HIIT (8–10 vježbi).
+          </p>
+
+          <div className="pill-group mt-16">
+            <button
+              type="button"
+              className={builderMode === 'gotov' ? 'pill active' : 'pill'}
+              onClick={() => setBuilderMode('gotov')}
+            >
+              Gotov trening
+            </button>
+            <button
+              type="button"
+              className={builderMode === 'rucno' ? 'pill active' : 'pill'}
+              onClick={() => setBuilderMode('rucno')}
+            >
+              Odaberi vježbe
+            </button>
+            <button
+              type="button"
+              className={builderMode === 'hiit' ? 'pill active' : 'pill'}
+              onClick={() => {
+                setBuilderMode('hiit');
+                setHiitExercises(pickRandomHiitExercises());
+              }}
+            >
+              HIIT (8–10 random vježbi)
+            </button>
           </div>
 
+          <form className="mt-16" onSubmit={handleClientAddWorkout}>
+            <div className="grid-inputs">
+              <label>
+                Datum
+                <input
+                  type="date"
+                  value={workoutDate}
+                  onChange={(e) => {
+                    setWorkoutDate(e.target.value);
+                    if (e.target.value) setSelectedDate(e.target.value);
+                  }}
+                />
+              </label>
+            </div>
+
+            {renderBuilderControls()}
+
+            <button type="submit" className="btn-primary mt-16">
+              + Sačuvaj trening
+            </button>
+          </form>
+        </section>
+      )}
+
+      {role !== 'admin' && activeTab === 'napredak' && (
+        <section className="card">
+          <h2>Moj napredak</h2>
           <div className="header-stats mt-16">
             <div className="mini-stat">
               <span>Ukupno treninga</span>
@@ -1657,25 +2427,22 @@ export default function App() {
               <strong>{activeDaysCount}</strong>
             </div>
             <div className="mini-stat highlight">
-              <span>Ukupno potrošeno</span>
+              <span>Potrošeno</span>
               <strong>{totalBurnedKcal} kcal</strong>
             </div>
           </div>
 
           <div className="mt-16">
-            <h3>Potrošnja kalorija po danima (zadnjih 10 aktivnih dana)</h3>
+            <h3>Potrošnja po danima</h3>
             <ProgressChart workouts={visibleWorkouts} />
           </div>
 
           <div className="mt-16">
             <h3>
-              Najveće podignute kilaže po vježbi{' '}
-              {maxLiftKg > 0 ? `(rekord: ${maxLiftKg} kg)` : ''}
+              Rekordi po vježbi {maxLiftKg > 0 ? `(max ${maxLiftKg} kg)` : ''}
             </h3>
             {bestWeightsByExercise.length === 0 ? (
-              <p className="muted small mt-8">
-                Još nema upisanih vježbi sa radnom kilažom.
-              </p>
+              <p className="muted small mt-8">Još nema unosa sa kilažom.</p>
             ) : (
               <div className="log-list mt-8">
                 {bestWeightsByExercise.map((item) => (
@@ -1683,12 +2450,10 @@ export default function App() {
                     <div className="log-meta">
                       <strong>{item.naziv}</strong>
                       <div className="muted small">
-                        {item.grupa} • Zadnji rekord: {item.datum}
+                        {item.grupa} • {item.datum}
                       </div>
                     </div>
-                    <div className="log-right">
-                      <span className="kcal-tag">{item.kilazaKg} kg</span>
-                    </div>
+                    <span className="kcal-tag">{item.kilazaKg} kg</span>
                   </div>
                 ))}
               </div>
@@ -1697,22 +2462,21 @@ export default function App() {
         </section>
       )}
 
-      {/* KLIJENT: PROFIL, BMR KALKULATOR I KOD TRENERA */}
-      {role !== 'admin' && activeTab === 'postavke' && (
+      {role !== 'admin' && activeTab === 'profil' && (
         <>
           <section className="card">
             <h2>Povezivanje sa trenerom</h2>
             <p className="muted small mt-8">
               {clientTrainerCode
-                ? `Trenutno si povezan/a sa trenerom (kod: ${clientTrainerCode}).`
-                : 'Unesi kod koji ti je dao trener kako bi mogao pratiti tvoj napredak.'}
+                ? `Povezan/a sa trenerom (kod: ${clientTrainerCode}).`
+                : 'Unesi kod trenera da ti može zadavati treninge.'}
             </p>
             <form
               className="auth-form mt-12"
               onSubmit={handleSaveClientTrainerCode}
             >
               <label>
-                Kod trenera (ostavi prazno ako nemaš trenera)
+                Kod trenera
                 <input
                   type="text"
                   placeholder="npr. 8K4M2P9X"
@@ -1723,13 +2487,13 @@ export default function App() {
                 />
               </label>
               <button type="submit" className="btn-primary auth-submit">
-                Poveži sa trenerom
+                Sačuvaj kod
               </button>
             </form>
           </section>
 
           <section className="card">
-            <h2>Profil i bazalni metabolizam (BMR)</h2>
+            <h2>Profil i ciljevi</h2>
             <div className="grid-inputs">
               <label>
                 Spol
@@ -1785,7 +2549,7 @@ export default function App() {
               </label>
 
               <label>
-                Nivo aktivnosti
+                Aktivnost
                 <select
                   value={profile.aktivnost}
                   onChange={(e) =>
@@ -1801,7 +2565,7 @@ export default function App() {
               </label>
 
               <label>
-                Sekcija / Cilj
+                Cilj
                 <select
                   value={profile.cilj}
                   onChange={(e) =>
@@ -1816,7 +2580,7 @@ export default function App() {
 
               {profile.cilj === 'deficit' && (
                 <label>
-                  Željeni tempo / sedmici (0.5–2 kg)
+                  Tempo / sedmici (0.5–2 kg)
                   <div className="pace-row">
                     <input
                       type="range"
@@ -1859,30 +2623,23 @@ export default function App() {
 
             <div className="macro-strip">
               <span>
-                Preporučeni makrosi dnevno:{' '}
-                <strong>{nutrition.proteinG}g</strong> proteina •{' '}
+                Makrosi: <strong>{nutrition.proteinG}g</strong> P •{' '}
                 <strong>{nutrition.carbsG}g</strong> UH •{' '}
-                <strong>{nutrition.fatsG}g</strong> masti
+                <strong>{nutrition.fatsG}g</strong> M
               </span>
               <span>
-                Ukupno potrošeno u logu: <strong>{totalBurnedKcal} kcal</strong>
+                Ukupno potrošeno: <strong>{totalBurnedKcal} kcal</strong>
               </span>
             </div>
 
             {profile.cilj === 'deficit' && (
               <div className="deficit-note">
                 <span>
-                  Tempo:{' '}
-                  <strong>
-                    -{Number(profile.sedmicniGubitakKg).toFixed(1)} kg / sedmično
-                  </strong>{' '}
-                  (dnevni deficit:{' '}
-                  <strong>-{nutrition.dailyDeltaKcal} kcal</strong>)
+                  Deficit: <strong>-{nutrition.dailyDeltaKcal} kcal/dan</strong>
                 </span>
                 {nutrition.clampedToFloor && (
                   <span className="warn-text">
-                    Primijenjen siguran donji prag ({nutrition.minSafeCalories}{' '}
-                    kcal/dan) da unos ne bude prenizak.
+                    Min. prag: {nutrition.minSafeCalories} kcal/dan
                   </span>
                 )}
               </div>
@@ -1891,377 +2648,125 @@ export default function App() {
         </>
       )}
 
-      {/* MOJI TRENINZI I KALENDAR (KLIJENT ILI TRENER KAD OTVORI KLIJENTA) */}
-      {activeTab === 'trening' && (
-        <>
-          <section className="card">
-            <div className="row-between">
-              <h2>Šta radiš?</h2>
-              <div className="pill-group">
-                {['Snaga', 'Kardio'].map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className={workoutType === mode ? 'pill active' : 'pill'}
-                    onClick={() => setWorkoutType(mode)}
-                  >
-                    {mode}
-                  </button>
+      {activeTab === 'kalendar' && (
+        <section className="card">
+          <div className="row-between">
+            <h2>
+              Kalendar
+              {role === 'admin' && inspectedClientKey
+                ? ` (${inspectedClientKey})`
+                : ''}
+            </h2>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => {
+                setSelectedDate(todayIso);
+                setWorkoutDate(todayIso);
+                setCalendarMonth({
+                  year: now.getFullYear(),
+                  month: now.getMonth(),
+                });
+              }}
+            >
+              Danas
+            </button>
+          </div>
+
+          <div className="calendar-layout mt-16">
+            <div className="calendar-box">
+              <div className="calendar-header">
+                <button
+                  type="button"
+                  className="cal-nav-btn"
+                  onClick={() => handleChangeMonth(-1)}
+                  aria-label="Prethodni mjesec"
+                >
+                  ‹
+                </button>
+                <strong className="cal-month-title">{monthLabel}</strong>
+                <button
+                  type="button"
+                  className="cal-nav-btn"
+                  onClick={() => handleChangeMonth(1)}
+                  aria-label="Sljedeći mjesec"
+                >
+                  ›
+                </button>
+              </div>
+
+              <div className="cal-weekdays">
+                {['Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub', 'Ned'].map((wd) => (
+                  <span key={wd}>{wd}</span>
                 ))}
               </div>
+
+              <div className="cal-grid">
+                {calendarCells.map((cell, idx) => {
+                  if (!cell) {
+                    return <div key={`empty-${idx}`} className="cal-empty" />;
+                  }
+                  const dayItems = workoutsByDate[cell.iso] || [];
+                  const isSelected = cell.iso === selectedDate;
+                  const isToday = cell.iso === todayIso;
+                  const hasWorkouts = dayItems.length > 0;
+
+                  return (
+                    <button
+                      key={cell.iso}
+                      type="button"
+                      onClick={() => handleSelectCalendarDay(cell.iso)}
+                      className={[
+                        'cal-day',
+                        isSelected ? 'selected' : '',
+                        isToday ? 'today' : '',
+                        hasWorkouts ? 'has-workout' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    >
+                      <span>{cell.day}</span>
+                      {hasWorkouts && (
+                        <span className="cal-dot">{dayItems.length}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {workoutType === 'Snaga' ? (
-              <>
-                <div className="pill-group mt-12">
-                  {MUSCLE_GROUPS.map((group) => (
-                    <button
-                      key={group}
-                      type="button"
-                      className={
-                        selectedGroup === group ? 'pill active' : 'pill'
-                      }
-                      onClick={() => handleGroupChange(group)}
-                    >
-                      {group}
-                    </button>
-                  ))}
-                </div>
+            <div className="day-detail-box">
+              <h3>Pregled za {formatReadableDate(selectedDate)}</h3>
+              <p className="muted small">
+                Treninga: <strong>{selectedDayWorkouts.length}</strong> •{' '}
+                <strong>{selectedDayKcal} kcal</strong>
+              </p>
 
-                <div className="pill-group mt-8">
-                  {['Sve', 'Sprava', 'Slobodna težina', 'Bez sprava'].map((eq) => (
-                    <button
-                      key={eq}
-                      type="button"
-                      className={
-                        equipmentFilter === eq
-                          ? 'pill subtle active'
-                          : 'pill subtle'
-                      }
-                      onClick={() => handleEquipmentFilterChange(eq)}
-                    >
-                      {eq}
-                    </button>
-                  ))}
-                </div>
-
-                <form
-                  className="workout-builder mt-16"
-                  onSubmit={handleLogWorkout}
-                >
-                  <div className="exercise-picker">
-                    <label>
-                      Izaberi vježbu ({filteredExercises.length} dostupno za{' '}
-                      {selectedGroup})
-                      <select
-                        value={activeExercise.id}
-                        onChange={(e) => setSelectedExerciseId(e.target.value)}
-                      >
-                        {filteredExercises.map((ex) => (
-                          <option key={ex.id} value={ex.id}>
-                            {ex.naziv} — [{ex.oprema}]
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <div className="exercise-info-box">
-                      <div className="badge-row">
-                        <span className="badge">{activeExercise.grupa}</span>
-                        <span className="badge">{activeExercise.oprema}</span>
-                        <span className="badge">MET {activeExercise.met}</span>
-                      </div>
-                      <p className="mt-8">{activeExercise.uputstvo}</p>
-                      <a
-                        href={activeExercise.mediaUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="video-link"
-                      >
-                        ▶ Pogledaj video / demonstraciju forme
-                      </a>
-                    </div>
-                  </div>
-
-                  <div className="inputs-column">
-                    <label>
-                      Datum treninga
-                      <input
-                        type="date"
-                        value={workoutDate}
-                        onChange={(e) => {
-                          setWorkoutDate(e.target.value);
-                          if (e.target.value) setSelectedDate(e.target.value);
-                        }}
-                      />
-                    </label>
-
-                    <label>
-                      Broj serija
-                      <input
-                        type="number"
-                        min="1"
-                        max="20"
-                        value={sets}
-                        onChange={(e) => setSets(e.target.value)}
-                      />
-                    </label>
-
-                    <label>
-                      Ponavljanja po seriji
-                      <input
-                        type="number"
-                        min="1"
-                        max="100"
-                        value={reps}
-                        onChange={(e) => setReps(e.target.value)}
-                      />
-                    </label>
-
-                    {activeExercise.koristiTezinu ? (
-                      <label>
-                        Radna kilaža / težina (kg)
-                        <input
-                          type="number"
-                          min="0"
-                          max="500"
-                          step="0.5"
-                          value={workingWeightKg}
-                          onChange={(e) => setWorkingWeightKg(e.target.value)}
-                        />
-                      </label>
-                    ) : (
-                      <div className="bodyweight-note">
-                        Vježba bez dodatne težine (koristi tvoju tjelesnu masu:{' '}
-                        <strong>{profile.tezinaKg} kg</strong>)
-                      </div>
-                    )}
-
-                    <div className="kcal-preview">
-                      <span>Procijenjena potrošnja:</span>
-                      <strong>~ {estimatedExerciseKcal} kcal</strong>
-                    </div>
-
-                    <button type="submit" className="btn-primary">
-                      + Sačuvaj vježbu u dnevnik
-                    </button>
-                  </div>
-                </form>
-              </>
-            ) : (
-              <form className="grid-inputs mt-16" onSubmit={handleLogWorkout}>
-                <label>
-                  Datum treninga
-                  <input
-                    type="date"
-                    value={workoutDate}
-                    onChange={(e) => {
-                      setWorkoutDate(e.target.value);
-                      if (e.target.value) setSelectedDate(e.target.value);
-                    }}
-                  />
-                </label>
-                <label>
-                  Kardio aktivnost / sprava
-                  <input
-                    type="text"
-                    value={cardioType}
-                    onChange={(e) => setCardioType(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Trajanje (minute)
-                  <input
-                    type="number"
-                    min="1"
-                    max="300"
-                    value={cardioMinutes}
-                    onChange={(e) => setCardioMinutes(e.target.value)}
-                  />
-                </label>
-                <div className="kcal-preview">
-                  <span>Procijenjeno:</span>
-                  <strong>~ {estimatedExerciseKcal} kcal</strong>
-                </div>
-                <button type="submit" className="btn-primary">
-                  + Sačuvaj kardio
-                </button>
-              </form>
-            )}
-          </section>
-
-          <section className="card">
-            <div className="row-between">
-              <div>
-                <h2>Kalendar treninga i težina</h2>
-                <p className="muted small">
-                  Klikni bilo koji datum da vidiš šta si radila i s kojim težinama.
+              {selectedDayNote && (
+                <p className="auth-status mt-12">
+                  Poruka trenera: {selectedDayNote}
                 </p>
-              </div>
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => {
-                  setSelectedDate(todayIso);
-                  setWorkoutDate(todayIso);
-                  setCalendarMonth({
-                    year: now.getFullYear(),
-                    month: now.getMonth(),
-                  });
-                }}
-              >
-                Danas
-              </button>
+              )}
+
+              {selectedDayWorkouts.length === 0 ? (
+                <p className="muted mt-12">Nema upisanih treninga za datum.</p>
+              ) : (
+                <div className="log-list mt-12">
+                  {selectedDayWorkouts.map(renderWorkoutRow)}
+                </div>
+              )}
             </div>
-
-            <div className="calendar-layout mt-16">
-              <div className="calendar-box">
-                <div className="calendar-header">
-                  <button
-                    type="button"
-                    className="cal-nav-btn"
-                    onClick={() => handleChangeMonth(-1)}
-                    aria-label="Prethodni mjesec"
-                  >
-                    ‹
-                  </button>
-                  <strong className="cal-month-title">{monthLabel}</strong>
-                  <button
-                    type="button"
-                    className="cal-nav-btn"
-                    onClick={() => handleChangeMonth(1)}
-                    aria-label="Sljedeći mjesec"
-                  >
-                    ›
-                  </button>
-                </div>
-
-                <div className="cal-weekdays">
-                  {['Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub', 'Ned'].map(
-                    (wd) => (
-                      <span key={wd}>{wd}</span>
-                    )
-                  )}
-                </div>
-
-                <div className="cal-grid">
-                  {calendarCells.map((cell, idx) => {
-                    if (!cell) {
-                      return <div key={`empty-${idx}`} className="cal-empty" />;
-                    }
-                    const dayItems = workoutsByDate[cell.iso] || [];
-                    const isSelected = cell.iso === selectedDate;
-                    const isToday = cell.iso === todayIso;
-                    const hasWorkouts = dayItems.length > 0;
-
-                    return (
-                      <button
-                        key={cell.iso}
-                        type="button"
-                        onClick={() => handleSelectCalendarDay(cell.iso)}
-                        className={[
-                          'cal-day',
-                          isSelected ? 'selected' : '',
-                          isToday ? 'today' : '',
-                          hasWorkouts ? 'has-workout' : '',
-                        ]
-                          .filter(Boolean)
-                          .join(' ')}
-                      >
-                        <span>{cell.day}</span>
-                        {hasWorkouts && (
-                          <span
-                            className="cal-dot"
-                            title={`${dayItems.length} vježbi`}
-                          >
-                            {dayItems.length}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="day-detail-box">
-                <div className="day-detail-top">
-                  <div>
-                    <h3>Pregled za {formatReadableDate(selectedDate)}</h3>
-                    <p className="muted small">
-                      Vježbi: <strong>{selectedDayWorkouts.length}</strong> •
-                      Ukupno: <strong>{selectedDayKcal} kcal</strong>
-                    </p>
-                  </div>
-                </div>
-
-                {selectedDayWorkouts.length === 0 ? (
-                  <p className="muted mt-12">
-                    Za ovaj datum nema upisanih vježbi. Odaberi datum, unesi
-                    vježbu i težinu iznad i klikni „Sačuvaj vježbu u dnevnik“.
-                  </p>
-                ) : (
-                  <div className="log-list mt-12">
-                    {selectedDayWorkouts.map((item) => (
-                      <div key={item.id} className="log-item">
-                        <div className="log-meta">
-                          <strong>{item.naziv}</strong>{' '}
-                          <span className="badge">
-                            {item.status === 'assigned'
-                              ? 'Zadano od trenera'
-                              : 'Urađeno'}
-                          </span>
-                          <div className="muted small">
-                            {item.grupa} • {item.oprema}
-                            {item.tip === 'Snaga'
-                              ? ` • ${item.serije}x${item.ponavljanja} • Težina: ${
-                                  item.kilazaKg
-                                    ? `${item.kilazaKg} kg`
-                                    : 'tijelo (0 kg)'
-                                }`
-                              : ` • ${item.trajanjeMin} min`}
-                          </div>
-                        </div>
-                        <div className="log-right">
-                          <span className="kcal-tag">{item.kcal || 0} kcal</span>
-                          {role !== 'admin' && item.status === 'assigned' && (
-                            <button
-                              type="button"
-                              className="btn-primary"
-                              disabled={completingWorkoutId === item.id}
-                              onClick={() => handleCompleteWorkout(item.id)}
-                            >
-                              {completingWorkoutId === item.id
-                                ? 'Čuvanje...'
-                                : 'Označi kao urađeno'}
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className="btn-danger"
-                            onClick={() => handleDeleteWorkout(item.id)}
-                          >
-                            Obriši
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          </section>
-        </>
+          </div>
+        </section>
       )}
 
-      {/* 7-DNEVNI JELOVNIK I VODIČI PO CILJU */}
       {activeTab === 'jelovnik' && (
         <section className="card">
           <div className="row-between">
             <div>
               <h2>7-dnevni jelovnik ({profile.cilj})</h2>
-              <p className="muted small">
-                {activeGuide.naslov} • Dnevni okvir: ~{nutrition.targetCalories}{' '}
-                kcal
+              <p className="muted small mt-8">
+                {activeGuide.naslov} • ~{nutrition.targetCalories} kcal
               </p>
             </div>
             {role === 'admin' && (
@@ -2271,7 +2776,7 @@ export default function App() {
                 onClick={handleSaveCustomMealPlan}
                 disabled={mealSaving}
               >
-                {mealSaving ? 'Čuvanje...' : 'Sačuvaj izmjene jelovnika'}
+                {mealSaving ? 'Čuvanje...' : 'Sačuvaj izmjene'}
               </button>
             )}
           </div>
